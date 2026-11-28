@@ -20,8 +20,11 @@ import pt.uportalegre.estgd.ei.es.notificationservice.service.DeliveryProcessor;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -236,6 +239,49 @@ class PriorityQueueTest {
         assertEquals(NotificationStatus.SENT, high.getStatus());
         assertEquals(2, high.getAttemptCount());
         assertEquals(NotificationStatus.SENT, normal.getStatus());
+    }
+
+    @Test
+    void processNext_WhenAllThreePrioritiesArePending_ShouldPrintAndCheckTheProcessingOrder() {
+        List<NotificationDelivery> created = new ArrayList<>();
+
+        for (int i = 0; i < 3; i++) {
+            created.add(database.add(NotificationPriority.LOW));
+        }
+        for (int i = 0; i < 5; i++) {
+            created.add(database.add(NotificationPriority.NORMAL));
+        }
+        for (int i = 0; i < 2; i++) {
+            created.add(database.add(NotificationPriority.HIGH));
+        }
+
+        when(emailSender.supports(NotificationType.EMAIL)).thenReturn(true);
+
+        int processed = 0;
+
+        while (deliveryProcessor.processNext("p1")) {
+            processed++;
+        }
+
+        List<Long> sentOrder = sentIds(created.size());
+
+        Map<Long, NotificationPriority> priorityById = created.stream()
+                .collect(Collectors.toMap(NotificationDelivery::getId, delivery -> delivery.getNotification().getPriority()));
+
+        System.out.println("Created in this order: 3 LOW, 5 NORMAL, 2 HIGH");
+        System.out.println("Processing order:");
+        for (int position = 0; position < sentOrder.size(); position++) {
+            Long id = sentOrder.get(position);
+            System.out.printf("%2d. delivery %-3d %s%n", position + 1, id, priorityById.get(id));
+        }
+
+        List<NotificationPriority> expected = new ArrayList<>();
+        expected.addAll(Collections.nCopies(2, NotificationPriority.HIGH));
+        expected.addAll(Collections.nCopies(5, NotificationPriority.NORMAL));
+        expected.addAll(Collections.nCopies(3, NotificationPriority.LOW));
+
+        assertEquals(10, processed);
+        assertEquals(expected, sentOrder.stream().map(priorityById::get).toList());
     }
 
     private List<Long> sentIds(int expectedSends) {
