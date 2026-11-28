@@ -9,12 +9,14 @@ public class NotificationDetailsDto {
     private final String content;
     private final LocalDateTime createdAt;
     private final NotificationPriority priority;
+    private final String sourceApplication;
 
-    public NotificationDetailsDto(Long id, String content, LocalDateTime createdAt, NotificationPriority priority) {
+    public NotificationDetailsDto(Long id, String content, LocalDateTime createdAt, NotificationPriority priority, String sourceApplication) {
         this.id = id;
         this.content = content;
         this.createdAt = createdAt;
         this.priority = priority;
+        this.sourceApplication = sourceApplication;
     }
 
     public Long getId() {
@@ -31,5 +33,9 @@ public class NotificationDetailsDto {
 
     public NotificationPriority getPriority() {
         return priority;
+    }
+
+    public String getSourceApplication() {
+        return sourceApplication;
     }
 }

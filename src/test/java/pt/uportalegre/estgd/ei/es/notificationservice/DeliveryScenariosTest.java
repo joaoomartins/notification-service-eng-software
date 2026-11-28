@@ -18,6 +18,7 @@ import pt.uportalegre.estgd.ei.es.notificationservice.repository.DeliveryAttempt
 import pt.uportalegre.estgd.ei.es.notificationservice.repository.EmailDetailsRepository;
 import pt.uportalegre.estgd.ei.es.notificationservice.repository.NotificationDeliveryRepository;
 import pt.uportalegre.estgd.ei.es.notificationservice.repository.NotificationRepository;
+import pt.uportalegre.estgd.ei.es.notificationservice.repository.SmsDetailsRepository;
 import pt.uportalegre.estgd.ei.es.notificationservice.sender.NotificationSender;
 import pt.uportalegre.estgd.ei.es.notificationservice.service.DeliveryProcessor;
 import pt.uportalegre.estgd.ei.es.notificationservice.service.NotificationService;
@@ -40,6 +41,9 @@ class DeliveryScenariosTest {
 
     @Mock
     private EmailDetailsRepository emailDetailsRepository;
+
+    @Mock
+    private SmsDetailsRepository smsDetailsRepository;
 
     @Mock
     private DeliveryAttemptRepository attemptRepository;
@@ -65,7 +69,7 @@ class DeliveryScenariosTest {
         );
 
         notificationService = new NotificationService(notificationRepository, deliveryRepository,
-                emailDetailsRepository, attemptRepository, 3
+                emailDetailsRepository, smsDetailsRepository, attemptRepository, 3
         );
     }
 
@@ -105,6 +109,46 @@ class DeliveryScenariosTest {
 
         assertEquals("At least one TO recipient is required.", ex.getMessage());
         verifyNoInteractions(notificationRepository, deliveryRepository, emailDetailsRepository);
+    }
+
+    @Test
+    void createEmailNotification_ShouldStoreSourceApplication() {
+        when(notificationRepository.save(any(Notification.class))).thenAnswer(i -> i.getArgument(0));
+        when(deliveryRepository.save(any(NotificationDelivery.class))).thenAnswer(i -> i.getArgument(0));
+        List<EmailRecipient> recipients = List.of(new EmailRecipient("22999@uportalegre.pt", EmailRecipientType.TO));
+
+        Notification result = notificationService.createEmailNotification(
+                "Hello", "Subject", recipients, NotificationPriority.NORMAL, "billing-app");
+
+        assertEquals("billing-app", result.getSourceApplication());
+    }
+
+    @Test
+    void createSmsNotification_ShouldSaveSmsDeliveryAndDetails() {
+        when(notificationRepository.save(any(Notification.class))).thenAnswer(i -> i.getArgument(0));
+        when(deliveryRepository.save(any(NotificationDelivery.class))).thenAnswer(i -> i.getArgument(0));
+
+        Notification result = notificationService.createSmsNotification(
+                "Your code is 1234", " +351912345678 ", NotificationPriority.HIGH, "auth-app");
+
+        ArgumentCaptor<NotificationDelivery> deliveryCaptor = ArgumentCaptor.forClass(NotificationDelivery.class);
+        verify(deliveryRepository).save(deliveryCaptor.capture());
+        ArgumentCaptor<SmsDetails> smsCaptor = ArgumentCaptor.forClass(SmsDetails.class);
+        verify(smsDetailsRepository).save(smsCaptor.capture());
+
+        assertEquals("auth-app", result.getSourceApplication());
+        assertEquals(NotificationType.SMS, deliveryCaptor.getValue().getType());
+        assertEquals("+351912345678", smsCaptor.getValue().getPhoneNumber());
+    }
+
+    @Test
+    void createSmsNotification_WithBlankPhone_ShouldThrowException() {
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
+                notificationService.createSmsNotification("Hi", "  ", NotificationPriority.NORMAL, "auth-app")
+        );
+
+        assertEquals("A phone number is required.", ex.getMessage());
+        verifyNoInteractions(notificationRepository, deliveryRepository, smsDetailsRepository);
     }
 
     @Test

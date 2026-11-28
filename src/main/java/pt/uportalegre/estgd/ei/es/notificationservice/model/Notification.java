@@ -8,6 +8,8 @@ import java.time.LocalDateTime;
 @Table(name = "notifications")
 public class Notification {
 
+    public static final String DEFAULT_SOURCE_APPLICATION = "web-ui";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -18,6 +20,9 @@ public class Notification {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private NotificationPriority priority = NotificationPriority.NORMAL;
+
+    @Column(nullable = false, length = 100)
+    private String sourceApplication = DEFAULT_SOURCE_APPLICATION;
 
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -34,8 +39,13 @@ public class Notification {
     }
 
     public Notification(String content, NotificationPriority priority) {
+        this(content, priority, DEFAULT_SOURCE_APPLICATION);
+    }
+
+    public Notification(String content, NotificationPriority priority, String sourceApplication) {
         this.content = content;
         this.priority = priority;
+        this.sourceApplication = sourceApplication;
     }
 
     public Long getId() {
@@ -50,7 +60,15 @@ public class Notification {
         return priority;
     }
 
+    public String getSourceApplication() {
+        return sourceApplication;
+    }
+
     public LocalDateTime getCreatedAt() {
         return createdAt;
     }
+
+
+
+
 }
