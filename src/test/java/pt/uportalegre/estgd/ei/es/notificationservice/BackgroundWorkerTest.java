@@ -34,14 +34,14 @@ class BackgroundWorkerTest {
     }
 
     @Test
-    void processPendingDeliveries_ShouldRecoverExpiredLocksAndStartProcessing() {
+    void processPendingDeliveries_ShouldRecoverStuckDeliveriesAndStartProcessing() {
         worker = new BackgroundWorker(deliveryProcessor, 2);
 
-        when(deliveryProcessor.recoverExpiredLocks()).thenReturn(2);
+        when(deliveryProcessor.recoverStuckDeliveries()).thenReturn(2);
 
         worker.processPendingDeliveries();
 
-        verify(deliveryProcessor, times(1)).recoverExpiredLocks();
+        verify(deliveryProcessor, times(1)).recoverStuckDeliveries();
         verify(deliveryProcessor, timeout(5000).atLeastOnce()).processNext(any());
     }
 
@@ -49,7 +49,7 @@ class BackgroundWorkerTest {
     void processPendingDeliveries_WhenRecoveryFails_ShouldStillStartProcessing() {
         worker = new BackgroundWorker(deliveryProcessor, 1);
 
-        when(deliveryProcessor.recoverExpiredLocks()).thenThrow(new RuntimeException("Database unavailable"));
+        when(deliveryProcessor.recoverStuckDeliveries()).thenThrow(new RuntimeException("Database unavailable"));
 
         assertDoesNotThrow(() -> worker.processPendingDeliveries());
 
@@ -63,7 +63,7 @@ class BackgroundWorkerTest {
         CountDownLatch entered = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
 
-        when(deliveryProcessor.processNext(any())).thenAnswer(invocation -> {
+        when(deliveryProcessor.processNext(any())).thenAnswer(_ -> {
             entered.countDown();
             release.await(10, TimeUnit.SECONDS);
             return false;
@@ -85,7 +85,7 @@ class BackgroundWorkerTest {
         CountDownLatch allRunning = new CountDownLatch(threads);
         Set<String> threadNames = ConcurrentHashMap.newKeySet();
 
-        when(deliveryProcessor.processNext(any())).thenAnswer(invocation -> {
+        when(deliveryProcessor.processNext(any())).thenAnswer(_ -> {
             threadNames.add(Thread.currentThread().getName());
             allRunning.countDown();
             allRunning.await(10, TimeUnit.SECONDS);

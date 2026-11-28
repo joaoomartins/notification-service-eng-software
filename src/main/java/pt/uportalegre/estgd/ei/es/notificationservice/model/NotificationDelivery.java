@@ -35,15 +35,11 @@ public class NotificationDelivery {
 
     private LocalDateTime sentAt;
 
-    private String lockedBy;
+    private String processorId;
 
-    private LocalDateTime lockedAt;
+    private LocalDateTime startedAt;
 
     protected NotificationDelivery() {
-    }
-
-    public NotificationDelivery(Notification notification, NotificationType type) {
-        this(notification, type, 3);
     }
 
     public NotificationDelivery(Notification notification, NotificationType type, int maxAttempts) {
@@ -103,19 +99,19 @@ public class NotificationDelivery {
         this.sentAt = sentAt;
     }
 
-    public String getLockedBy() {
-        return lockedBy;
+    public String getProcessorId() {
+        return processorId;
     }
 
-    public void setLockedBy(String lockedBy) {
-        this.lockedBy = lockedBy;
+    public void setProcessorId(String processorId) {
+        this.processorId = processorId;
     }
 
-    public LocalDateTime getLockedAt() {
-        return lockedAt;
+    public LocalDateTime getStartedAt() {
+        return startedAt;
     }
 
-    public void setLockedAt(LocalDateTime lockedAt) {
-        this.lockedAt = lockedAt;
+    public void setStartedAt(LocalDateTime startedAt) {
+        this.startedAt = startedAt;
     }
 }

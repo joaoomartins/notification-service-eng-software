@@ -43,7 +43,7 @@ public class DeliveryProcessor {
     private final List<NotificationSender> senders;
     private final TransactionTemplate transactionTemplate;
     private final int claimWindow;
-    private final Duration leaseTimeout;
+    private final Duration stuckTimeout;
     private final Duration agingThreshold;
     private final String instanceId = UUID.randomUUID().toString().substring(0, 8);
 
@@ -52,20 +52,12 @@ public class DeliveryProcessor {
                              List<NotificationSender> senders,
                              PlatformTransactionManager transactionManager,
                              @Value("${notifications.worker.claim-window:10}") int claimWindow,
-                             @Value("${notifications.worker.lease-timeout-seconds:60}") long leaseTimeoutSeconds,
+                             @Value("${notifications.worker.stuck-timeout-seconds:60}") long stuckTimeoutSeconds,
                              @Value("${notifications.worker.aging-threshold-seconds:300}") long agingThresholdSeconds) {
 
-        if (claimWindow < 1) {
-            throw new IllegalArgumentException("notifications.worker.claim-window must be at least 1.");
-        }
-
-        if (leaseTimeoutSeconds < 1) {
-            throw new IllegalArgumentException("notifications.worker.lease-timeout-seconds must be at least 1.");
-        }
-
-        if (agingThresholdSeconds < 1) {
-            throw new IllegalArgumentException("notifications.worker.aging-threshold-seconds must be at least 1.");
-        }
+        requireAtLeastOne(claimWindow, "notifications.worker.claim-window");
+        requireAtLeastOne(stuckTimeoutSeconds, "notifications.worker.stuck-timeout-seconds");
+        requireAtLeastOne(agingThresholdSeconds, "notifications.worker.aging-threshold-seconds");
 
         this.deliveryRepository = deliveryRepository;
         this.attemptRepository = attemptRepository;
@@ -73,8 +65,14 @@ public class DeliveryProcessor {
         this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.transactionTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.claimWindow = claimWindow;
-        this.leaseTimeout = Duration.ofSeconds(leaseTimeoutSeconds);
+        this.stuckTimeout = Duration.ofSeconds(stuckTimeoutSeconds);
         this.agingThreshold = Duration.ofSeconds(agingThresholdSeconds);
+    }
+
+    private static void requireAtLeastOne(long value, String property) {
+        if (value < 1) {
+            throw new IllegalArgumentException(property + " must be at least 1.");
+        }
     }
 
     public String currentProcessorId() {
@@ -124,7 +122,7 @@ public class DeliveryProcessor {
     public boolean process(Long deliveryId, String processorId) {
         NotificationDelivery claimed = findDelivery(deliveryId);
 
-        if (claimed.getStatus() != NotificationStatus.PROCESSING || !processorId.equals(claimed.getLockedBy())) {
+        if (claimed.getStatus() != NotificationStatus.PROCESSING || !processorId.equals(claimed.getProcessorId())) {
             return false;
         }
 
@@ -136,20 +134,16 @@ public class DeliveryProcessor {
                     LocalDateTime.now(), DeliveryAttemptResult.SUCCESS, null);
         }
 
-        NotificationStatus failureStatus = attemptNumber >= claimed.getMaxAttempts()
-                ? NotificationStatus.FAILED
-                : NotificationStatus.PENDING;
-
-        return recordResult(deliveryId, processorId, attemptNumber, failureStatus,
+        return recordResult(deliveryId, processorId, attemptNumber, statusAfterFailure(claimed),
                 null, DeliveryAttemptResult.FAILURE, failure.getMessage());
     }
 
-    public int recoverExpiredLocks() {
-        LocalDateTime threshold = LocalDateTime.now().minus(leaseTimeout);
+    public int recoverStuckDeliveries() {
+        LocalDateTime threshold = LocalDateTime.now().minus(stuckTimeout);
         int recovered = 0;
 
-        for (NotificationDelivery expired : deliveryRepository.findByStatusAndLockedAtBefore(NotificationStatus.PROCESSING, threshold)) {
-            if (release(expired)) {
+        for (NotificationDelivery stuck : deliveryRepository.findByStatusAndStartedAtBefore(NotificationStatus.PROCESSING, threshold)) {
+            if (recover(stuck)) {
                 recovered++;
             }
         }
@@ -177,7 +171,7 @@ public class DeliveryProcessor {
 
     private Exception trySend(Long deliveryId) {
         try {
-            transactionTemplate.executeWithoutResult(status -> {
+            transactionTemplate.executeWithoutResult(_ -> {
                 NotificationDelivery delivery = findDelivery(deliveryId);
                 findSender(delivery).send(delivery);
             });
@@ -191,7 +185,7 @@ public class DeliveryProcessor {
     private boolean recordResult(Long deliveryId, String processorId, int attemptNumber, NotificationStatus newStatus,
                                  LocalDateTime sentAt, DeliveryAttemptResult result, String errorMessage) {
 
-        Boolean recorded = transactionTemplate.execute(status -> {
+        Boolean recorded = transactionTemplate.execute(_ -> {
             int updated = deliveryRepository.finish(deliveryId, processorId, NotificationStatus.PROCESSING, newStatus, sentAt);
 
             if (updated == 0) {
@@ -205,32 +199,34 @@ public class DeliveryProcessor {
         });
 
         if (!Boolean.TRUE.equals(recorded)) {
-            logger.warn("Delivery {} is no longer locked by {}: the result of attempt {} was discarded.",
+            logger.warn("Delivery {} is no longer being processed by {}: the result of attempt {} was discarded.",
                     deliveryId, processorId, attemptNumber);
         }
 
         return Boolean.TRUE.equals(recorded);
     }
 
-    private boolean release(NotificationDelivery expired) {
-        Long deliveryId = expired.getId();
-        String holder = expired.getLockedBy();
-        int attemptNumber = expired.getAttemptCount();
-
-        NotificationStatus newStatus = attemptNumber >= expired.getMaxAttempts()
+    private static NotificationStatus statusAfterFailure(NotificationDelivery delivery) {
+        return delivery.getAttemptCount() >= delivery.getMaxAttempts()
                 ? NotificationStatus.FAILED
                 : NotificationStatus.PENDING;
+    }
 
-        String message = "Processing interrupted: the lock held by " + holder + " expired.";
+    private boolean recover(NotificationDelivery stuck) {
+        Long deliveryId = stuck.getId();
+        String processorId = stuck.getProcessorId();
+        int attemptNumber = stuck.getAttemptCount();
 
-        boolean released = recordResult(deliveryId, holder, attemptNumber, newStatus,
+        String message = "Processing interrupted: " + processorId + " did not finish in time.";
+
+        boolean recovered = recordResult(deliveryId, processorId, attemptNumber, statusAfterFailure(stuck),
                 null, DeliveryAttemptResult.FAILURE, message);
 
-        if (released) {
-            logger.warn("Delivery {} was released after the lock held by {} expired.", deliveryId, holder);
+        if (recovered) {
+            logger.warn("Delivery {} was recovered: {} did not finish in time.", deliveryId, processorId);
         }
 
-        return released;
+        return recovered;
     }
 
     private NotificationDelivery findDelivery(Long deliveryId) {

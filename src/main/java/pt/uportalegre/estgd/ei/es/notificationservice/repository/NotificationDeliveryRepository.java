@@ -17,15 +17,6 @@ public interface NotificationDeliveryRepository extends JpaRepository<Notificati
     List<NotificationDelivery> findByNotificationId(Long notification);
 
     @Query("""
-            SELECT d
-            FROM NotificationDelivery d
-            WHERE d.status = :status
-              AND d.attemptCount < d.maxAttempts
-            ORDER BY d.id ASC
-            """)
-    List<NotificationDelivery> findEligibleDeliveries(@Param("status") NotificationStatus status);
-
-    @Query("""
             SELECT d.id
             FROM NotificationDelivery d
             JOIN d.notification n
@@ -51,13 +42,13 @@ public interface NotificationDeliveryRepository extends JpaRepository<Notificati
                            @Param("agingCutoff") LocalDateTime agingCutoff,
                            Pageable pageable);
 
-    List<NotificationDelivery> findByStatusAndLockedAtBefore(NotificationStatus status, LocalDateTime lockedAt);
+    List<NotificationDelivery> findByStatusAndStartedAtBefore(NotificationStatus status, LocalDateTime startedAt);
 
     long countByStatus(NotificationStatus status);
 
     long countByStatusAndNotificationPriority(NotificationStatus status, NotificationPriority priority);
 
-    List<NotificationDelivery> findByStatusOrderByLockedAtAsc(NotificationStatus status);
+    List<NotificationDelivery> findByStatusOrderByStartedAtAsc(NotificationStatus status);
 
     List<NotificationDelivery> findTop10ByStatusOrderBySentAtDesc(NotificationStatus status);
 
@@ -66,8 +57,8 @@ public interface NotificationDeliveryRepository extends JpaRepository<Notificati
     @Query("""
             UPDATE NotificationDelivery d
             SET d.status = :processing,
-                d.lockedBy = :lockedBy,
-                d.lockedAt = :lockedAt,
+                d.processorId = :processorId,
+                d.startedAt = :startedAt,
                 d.attemptCount = d.attemptCount + 1
             WHERE d.id = :id
               AND d.status = :pending
@@ -76,8 +67,8 @@ public interface NotificationDeliveryRepository extends JpaRepository<Notificati
     int claim(@Param("id") Long id,
               @Param("pending") NotificationStatus pending,
               @Param("processing") NotificationStatus processing,
-              @Param("lockedBy") String lockedBy,
-              @Param("lockedAt") LocalDateTime lockedAt);
+              @Param("processorId") String processorId,
+              @Param("startedAt") LocalDateTime startedAt);
 
     @Transactional
     @Modifying(flushAutomatically = true, clearAutomatically = true)
@@ -85,14 +76,14 @@ public interface NotificationDeliveryRepository extends JpaRepository<Notificati
             UPDATE NotificationDelivery d
             SET d.status = :newStatus,
                 d.sentAt = :sentAt,
-                d.lockedBy = null,
-                d.lockedAt = null
+                d.processorId = null,
+                d.startedAt = null
             WHERE d.id = :id
               AND d.status = :processing
-              AND d.lockedBy = :lockedBy
+              AND d.processorId = :processorId
             """)
     int finish(@Param("id") Long id,
-               @Param("lockedBy") String lockedBy,
+               @Param("processorId") String processorId,
                @Param("processing") NotificationStatus processing,
                @Param("newStatus") NotificationStatus newStatus,
                @Param("sentAt") LocalDateTime sentAt);

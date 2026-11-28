@@ -112,7 +112,7 @@
                         </td>
                         <td th:text="${item.priority}"></td>
                         <td th:text="${item.processor}"></td>
-                        <td th:text="${item.lockedAt != null ? #temporals.format(item.lockedAt, 'HH:mm:ss') : '-'}"></td>
+                        <td th:text="${item.startedAt != null ? #temporals.format(item.startedAt, 'HH:mm:ss') : '-'}"></td>
                         <td th:text="${item.attemptCount + ' / ' + item.maxAttempts}"></td>
                     </tr>
                     </tbody>

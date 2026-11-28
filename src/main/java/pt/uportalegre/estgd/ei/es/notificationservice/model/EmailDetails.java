@@ -49,15 +49,7 @@ public class EmailDetails {
         return subject;
     }
 
-    public void setSubject(String subject) {
-        this.subject = subject;
-    }
-
     public List<EmailRecipient> getRecipients() {
         return recipients;
-    }
-
-    public void setRecipients(List<EmailRecipient> recipients) {
-        this.recipients = recipients;
     }
 }

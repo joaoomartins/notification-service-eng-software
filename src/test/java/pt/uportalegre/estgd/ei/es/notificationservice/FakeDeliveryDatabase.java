@@ -56,8 +56,8 @@ class FakeDeliveryDatabase {
                 .thenAnswer(invocation -> findAgedIds(invocation.getArgument(0), invocation.getArgument(1),
                         invocation.getArgument(2)));
 
-        lenient().when(deliveryRepository.findByStatusAndLockedAtBefore(any(), any()))
-                .thenAnswer(invocation -> findExpired(invocation.getArgument(0), invocation.getArgument(1)));
+        lenient().when(deliveryRepository.findByStatusAndStartedAtBefore(any(), any()))
+                .thenAnswer(invocation -> findStuck(invocation.getArgument(0), invocation.getArgument(1)));
 
         lenient().when(deliveryRepository.countByStatus(any()))
                 .thenAnswer(invocation -> count(invocation.getArgument(0)));
@@ -65,7 +65,7 @@ class FakeDeliveryDatabase {
         lenient().when(deliveryRepository.countByStatusAndNotificationPriority(any(), any()))
                 .thenAnswer(invocation -> count(invocation.getArgument(0), invocation.getArgument(1)));
 
-        lenient().when(deliveryRepository.findByStatusOrderByLockedAtAsc(any()))
+        lenient().when(deliveryRepository.findByStatusOrderByStartedAtAsc(any()))
                 .thenAnswer(invocation -> findProcessing(invocation.getArgument(0)));
 
         lenient().when(deliveryRepository.findTop10ByStatusOrderBySentAtDesc(any()))
@@ -82,8 +82,8 @@ class FakeDeliveryDatabase {
         return create(priority, null, 3);
     }
 
-    NotificationDelivery add(NotificationPriority priority, int maxAttempts) {
-        return create(priority, null, maxAttempts);
+    NotificationDelivery addSingleAttempt(NotificationPriority priority) {
+        return create(priority, null, 1);
     }
 
     NotificationDelivery add(NotificationPriority priority, LocalDateTime createdAt) {
@@ -100,17 +100,17 @@ class FakeDeliveryDatabase {
         ReflectionTestUtils.setField(copy, "id", delivery.getId());
         ReflectionTestUtils.setField(copy, "status", delivery.getStatus());
         ReflectionTestUtils.setField(copy, "attemptCount", delivery.getAttemptCount());
-        copy.setLockedBy(delivery.getLockedBy());
-        copy.setLockedAt(delivery.getLockedAt());
+        copy.setProcessorId(delivery.getProcessorId());
+        copy.setStartedAt(delivery.getStartedAt());
         copy.setSentAt(delivery.getSentAt());
 
         return copy;
     }
 
-    synchronized void markProcessing(NotificationDelivery delivery, String lockedBy, LocalDateTime lockedAt) {
+    synchronized void markProcessing(NotificationDelivery delivery, String processorId, LocalDateTime startedAt) {
         delivery.setStatus(NotificationStatus.PROCESSING);
-        delivery.setLockedBy(lockedBy);
-        delivery.setLockedAt(lockedAt);
+        delivery.setProcessorId(processorId);
+        delivery.setStartedAt(startedAt);
         delivery.incrementAttemptCount();
     }
 
@@ -134,7 +134,7 @@ class FakeDeliveryDatabase {
     }
 
     private synchronized int claim(Long id, NotificationStatus pending, NotificationStatus processing,
-                                   String lockedBy, LocalDateTime lockedAt) {
+                                   String processorId, LocalDateTime startedAt) {
         NotificationDelivery delivery = deliveries.get(id);
 
         if (delivery == null || delivery.getStatus() != pending || delivery.getAttemptCount() >= delivery.getMaxAttempts()) {
@@ -142,26 +142,26 @@ class FakeDeliveryDatabase {
         }
 
         delivery.setStatus(processing);
-        delivery.setLockedBy(lockedBy);
-        delivery.setLockedAt(lockedAt);
+        delivery.setProcessorId(processorId);
+        delivery.setStartedAt(startedAt);
         delivery.incrementAttemptCount();
 
         return 1;
     }
 
-    private synchronized int finish(Long id, String lockedBy, NotificationStatus processing,
+    private synchronized int finish(Long id, String processorId, NotificationStatus processing,
                                     NotificationStatus newStatus, LocalDateTime sentAt) {
         NotificationDelivery delivery = deliveries.get(id);
 
-        if (delivery == null || delivery.getStatus() != processing || lockedBy == null
-                || !lockedBy.equals(delivery.getLockedBy())) {
+        if (delivery == null || delivery.getStatus() != processing || processorId == null
+                || !processorId.equals(delivery.getProcessorId())) {
             return 0;
         }
 
         delivery.setStatus(newStatus);
         delivery.setSentAt(sentAt);
-        delivery.setLockedBy(null);
-        delivery.setLockedAt(null);
+        delivery.setProcessorId(null);
+        delivery.setStartedAt(null);
 
         return 1;
     }
@@ -188,10 +188,10 @@ class FakeDeliveryDatabase {
                 .toList();
     }
 
-    private synchronized List<NotificationDelivery> findExpired(NotificationStatus status, LocalDateTime threshold) {
+    private synchronized List<NotificationDelivery> findStuck(NotificationStatus status, LocalDateTime threshold) {
         return deliveries.values().stream()
                 .filter(delivery -> delivery.getStatus() == status)
-                .filter(delivery -> delivery.getLockedAt() != null && delivery.getLockedAt().isBefore(threshold))
+                .filter(delivery -> delivery.getStartedAt() != null && delivery.getStartedAt().isBefore(threshold))
                 .toList();
     }
 
@@ -211,7 +211,7 @@ class FakeDeliveryDatabase {
     private synchronized List<NotificationDelivery> findProcessing(NotificationStatus status) {
         return deliveries.values().stream()
                 .filter(delivery -> delivery.getStatus() == status)
-                .sorted(Comparator.comparing(NotificationDelivery::getLockedAt))
+                .sorted(Comparator.comparing(NotificationDelivery::getStartedAt))
                 .toList();
     }
 

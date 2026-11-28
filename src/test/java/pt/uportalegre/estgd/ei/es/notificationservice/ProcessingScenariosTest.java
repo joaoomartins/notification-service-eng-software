@@ -69,7 +69,7 @@ class ProcessingScenariosTest {
         assertFalse(deliveryProcessor.claim(delivery.getId(), "p2"));
 
         assertEquals(NotificationStatus.PROCESSING, delivery.getStatus());
-        assertEquals("p1", delivery.getLockedBy());
+        assertEquals("p1", delivery.getProcessorId());
         assertEquals(1, delivery.getAttemptCount());
     }
 
@@ -124,7 +124,7 @@ class ProcessingScenariosTest {
         for (NotificationDelivery delivery : deliveries) {
             assertEquals(NotificationStatus.SENT, delivery.getStatus());
             assertEquals(1, delivery.getAttemptCount());
-            assertNull(delivery.getLockedBy());
+            assertNull(delivery.getProcessorId());
         }
 
         assertEquals(60, database.attempts().size());
@@ -150,7 +150,7 @@ class ProcessingScenariosTest {
 
     @Test
     void processNext_WhenOneDeliveryFails_ShouldContinueWithTheNextOne() {
-        NotificationDelivery failing = database.add(NotificationPriority.HIGH, 1);
+        NotificationDelivery failing = database.addSingleAttempt(NotificationPriority.HIGH);
         NotificationDelivery healthy = database.add(NotificationPriority.HIGH);
 
         when(emailSender.supports(NotificationType.EMAIL)).thenReturn(true);
@@ -165,12 +165,12 @@ class ProcessingScenariosTest {
     }
 
     @Test
-    void process_WhenLockWasLostDuringSend_ShouldDiscardTheResult() {
+    void process_WhenAnotherProcessorTookTheDelivery_ShouldDiscardTheResult() {
         NotificationDelivery delivery = database.add(NotificationPriority.NORMAL);
 
         when(emailSender.supports(NotificationType.EMAIL)).thenReturn(true);
-        doAnswer(invocation -> {
-            delivery.setLockedBy("other/worker-1");
+        doAnswer(_ -> {
+            delivery.setProcessorId("other/worker-1");
             return null;
         }).when(emailSender).send(delivery);
 
@@ -178,7 +178,7 @@ class ProcessingScenariosTest {
         assertFalse(deliveryProcessor.process(delivery.getId(), "p1"));
 
         assertEquals(NotificationStatus.PROCESSING, delivery.getStatus());
-        assertEquals("other/worker-1", delivery.getLockedBy());
+        assertEquals("other/worker-1", delivery.getProcessorId());
         verify(attemptRepository, never()).save(any(DeliveryAttempt.class));
     }
 
@@ -194,71 +194,71 @@ class ProcessingScenariosTest {
 
         verifyNoInteractions(emailSender);
         assertEquals(NotificationStatus.PENDING, pending.getStatus());
-        assertEquals("other/worker-1", taken.getLockedBy());
+        assertEquals("other/worker-1", taken.getProcessorId());
     }
 
     @Test
-    void recoverExpiredLocks_WhenInstanceDiedDuringProcessing_ShouldReleaseDeliveryAndRecordInterruption() {
+    void recoverStuckDeliveries_WhenInstanceDiedDuringProcessing_ShouldReleaseDeliveryAndRecordInterruption() {
         NotificationDelivery delivery = database.add(NotificationPriority.HIGH);
         database.markProcessing(delivery, "dead-instance/worker-1", LocalDateTime.now().minusSeconds(120));
 
-        int recovered = deliveryProcessor.recoverExpiredLocks();
+        int recovered = deliveryProcessor.recoverStuckDeliveries();
 
         assertEquals(1, recovered);
         assertEquals(NotificationStatus.PENDING, delivery.getStatus());
         assertEquals(1, delivery.getAttemptCount());
-        assertNull(delivery.getLockedBy());
-        assertNull(delivery.getLockedAt());
+        assertNull(delivery.getProcessorId());
+        assertNull(delivery.getStartedAt());
 
         ArgumentCaptor<DeliveryAttempt> attemptCaptor = ArgumentCaptor.forClass(DeliveryAttempt.class);
         verify(attemptRepository).save(attemptCaptor.capture());
         assertEquals(DeliveryAttemptResult.FAILURE, attemptCaptor.getValue().getResult());
         assertEquals(1, attemptCaptor.getValue().getAttemptNumber());
-        assertEquals("Processing interrupted: the lock held by dead-instance/worker-1 expired.",
+        assertEquals("Processing interrupted: dead-instance/worker-1 did not finish in time.",
                 attemptCaptor.getValue().getErrorMessage());
     }
 
     @Test
-    void recoverExpiredLocks_WhenLockIsStillValid_ShouldKeepDeliveryProcessing() {
+    void recoverStuckDeliveries_WhenProcessingStartedRecently_ShouldKeepDeliveryProcessing() {
         NotificationDelivery delivery = database.add(NotificationPriority.HIGH);
         database.markProcessing(delivery, "other/worker-1", LocalDateTime.now().minusSeconds(10));
 
-        int recovered = deliveryProcessor.recoverExpiredLocks();
+        int recovered = deliveryProcessor.recoverStuckDeliveries();
 
         assertEquals(0, recovered);
         assertEquals(NotificationStatus.PROCESSING, delivery.getStatus());
-        assertEquals("other/worker-1", delivery.getLockedBy());
+        assertEquals("other/worker-1", delivery.getProcessorId());
         verify(attemptRepository, never()).save(any(DeliveryAttempt.class));
     }
 
     @Test
-    void recoverExpiredLocks_WhenAttemptsAreExhausted_ShouldMarkAsFailed() {
-        NotificationDelivery delivery = database.add(NotificationPriority.NORMAL, 1);
+    void recoverStuckDeliveries_WhenAttemptsAreExhausted_ShouldMarkAsFailed() {
+        NotificationDelivery delivery = database.addSingleAttempt(NotificationPriority.NORMAL);
         database.markProcessing(delivery, "dead-instance/worker-1", LocalDateTime.now().minusSeconds(120));
 
-        int recovered = deliveryProcessor.recoverExpiredLocks();
+        int recovered = deliveryProcessor.recoverStuckDeliveries();
 
         assertEquals(1, recovered);
         assertEquals(NotificationStatus.FAILED, delivery.getStatus());
         assertEquals(1, delivery.getAttemptCount());
-        assertNull(delivery.getLockedBy());
+        assertNull(delivery.getProcessorId());
         assertEquals(Optional.empty(), deliveryProcessor.claimNext("p1"));
     }
 
     @Test
-    void recoverExpiredLocks_WhenAnotherInstanceAlreadyReleasedIt_ShouldNotRecordTwice() {
+    void recoverStuckDeliveries_WhenAnotherInstanceAlreadyRecoveredIt_ShouldNotRecordTwice() {
         NotificationDelivery delivery = database.add(NotificationPriority.HIGH);
         database.markProcessing(delivery, "dead-instance/worker-1", LocalDateTime.now().minusSeconds(120));
 
         DeliveryProcessor otherInstance = newProcessor();
         NotificationDelivery staleView = database.snapshot(delivery);
 
-        assertEquals(1, deliveryProcessor.recoverExpiredLocks());
+        assertEquals(1, deliveryProcessor.recoverStuckDeliveries());
 
         doReturn(List.of(staleView)).when(deliveryRepository)
-                .findByStatusAndLockedAtBefore(any(), any());
+                .findByStatusAndStartedAtBefore(any(), any());
 
-        assertEquals(0, otherInstance.recoverExpiredLocks());
+        assertEquals(0, otherInstance.recoverStuckDeliveries());
         assertEquals(1, database.attempts().size());
         assertEquals(NotificationStatus.PENDING, delivery.getStatus());
     }
@@ -268,13 +268,13 @@ class ProcessingScenariosTest {
         NotificationDelivery delivery = database.add(NotificationPriority.HIGH);
 
         assertTrue(deliveryProcessor.claim(delivery.getId(), deliveryProcessor.currentProcessorId()));
-        delivery.setLockedAt(LocalDateTime.now().minusSeconds(120));
+        delivery.setStartedAt(LocalDateTime.now().minusSeconds(120));
 
         DeliveryProcessor restarted = newProcessor();
 
         when(emailSender.supports(NotificationType.EMAIL)).thenReturn(true);
 
-        assertEquals(1, restarted.recoverExpiredLocks());
+        assertEquals(1, restarted.recoverStuckDeliveries());
         assertTrue(restarted.processNext(restarted.currentProcessorId()));
 
         assertEquals(NotificationStatus.SENT, delivery.getStatus());

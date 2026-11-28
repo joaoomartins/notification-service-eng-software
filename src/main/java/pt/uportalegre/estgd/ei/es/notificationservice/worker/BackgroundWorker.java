@@ -48,7 +48,7 @@ public class BackgroundWorker {
 
     @Scheduled(fixedDelayString = "${notifications.worker.polling-interval-ms:10000}")
     public void processPendingDeliveries() {
-        recoverExpiredLocks();
+        recoverStuckDeliveries();
         startIdleProcessors();
     }
 
@@ -58,15 +58,15 @@ public class BackgroundWorker {
         executor.shutdown();
     }
 
-    private void recoverExpiredLocks() {
+    private void recoverStuckDeliveries() {
         try {
-            int recovered = deliveryProcessor.recoverExpiredLocks();
+            int recovered = deliveryProcessor.recoverStuckDeliveries();
 
             if (recovered > 0) {
-                logger.warn("{} interrupted deliveries were released.", recovered);
+                logger.warn("{} stuck deliveries were recovered.", recovered);
             }
         } catch (Exception exception) {
-            logger.error("Could not recover expired locks: {}", exception.getMessage());
+            logger.error("Could not recover stuck deliveries: {}", exception.getMessage());
         }
     }
 

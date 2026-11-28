@@ -76,8 +76,8 @@ class PriorityQueueTest {
 
         assertEquals(Optional.of(delivery.getId()), claimed);
         assertEquals(NotificationStatus.PROCESSING, delivery.getStatus());
-        assertEquals("p1", delivery.getLockedBy());
-        assertNotNull(delivery.getLockedAt());
+        assertEquals("p1", delivery.getProcessorId());
+        assertNotNull(delivery.getStartedAt());
         assertEquals(1, delivery.getAttemptCount());
     }
 
@@ -195,7 +195,7 @@ class PriorityQueueTest {
         NotificationDelivery processing = database.add(NotificationPriority.HIGH);
         database.markProcessing(processing, "other/worker-1", LocalDateTime.now());
 
-        NotificationDelivery exhausted = database.add(NotificationPriority.HIGH, 1);
+        NotificationDelivery exhausted = database.addSingleAttempt(NotificationPriority.HIGH);
         exhausted.incrementAttemptCount();
 
         assertEquals(Optional.empty(), deliveryProcessor.claimNext("p1"));
@@ -212,9 +212,9 @@ class PriorityQueueTest {
                 .findNextIdsByPriority(eq(NotificationStatus.PENDING), eq(NotificationPriority.HIGH), any(Pageable.class));
 
         assertEquals(Optional.of(free.getId()), deliveryProcessor.claimNext("p1"));
-        assertEquals("other/worker-1", taken.getLockedBy());
+        assertEquals("other/worker-1", taken.getProcessorId());
         assertEquals(1, taken.getAttemptCount());
-        assertEquals("p1", free.getLockedBy());
+        assertEquals("p1", free.getProcessorId());
     }
 
     @Test

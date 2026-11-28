@@ -30,7 +30,7 @@ public class MonitorService {
                 deliveryRepository.countByStatusAndNotificationPriority(NotificationStatus.PENDING, NotificationPriority.HIGH),
                 deliveryRepository.countByStatusAndNotificationPriority(NotificationStatus.PENDING, NotificationPriority.NORMAL),
                 deliveryRepository.countByStatusAndNotificationPriority(NotificationStatus.PENDING, NotificationPriority.LOW),
-                toItems(deliveryRepository.findByStatusOrderByLockedAtAsc(NotificationStatus.PROCESSING)),
+                toItems(deliveryRepository.findByStatusOrderByStartedAtAsc(NotificationStatus.PROCESSING)),
                 toItems(deliveryRepository.findTop10ByStatusOrderBySentAtDesc(NotificationStatus.SENT)));
     }
 
@@ -40,8 +40,8 @@ public class MonitorService {
                         delivery.getId(),
                         delivery.getNotification().getId(),
                         delivery.getNotification().getPriority(),
-                        delivery.getLockedBy(),
-                        delivery.getLockedAt(),
+                        delivery.getProcessorId(),
+                        delivery.getStartedAt(),
                         delivery.getSentAt(),
                         delivery.getAttemptCount(),
                         delivery.getMaxAttempts()))

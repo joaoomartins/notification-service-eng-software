@@ -9,7 +9,7 @@ public class MonitorItemDto {
     private final Long notificationId;
     private final NotificationPriority priority;
     private final String processor;
-    private final LocalDateTime lockedAt;
+    private final LocalDateTime startedAt;
     private final LocalDateTime sentAt;
     private final int attemptCount;
     private final int maxAttempts;
@@ -19,7 +19,7 @@ public class MonitorItemDto {
             Long notificationId,
             NotificationPriority priority,
             String processor,
-            LocalDateTime lockedAt,
+            LocalDateTime startedAt,
             LocalDateTime sentAt,
             int attemptCount,
             int maxAttempts) {
@@ -27,7 +27,7 @@ public class MonitorItemDto {
         this.notificationId = notificationId;
         this.priority = priority;
         this.processor = processor;
-        this.lockedAt = lockedAt;
+        this.startedAt = startedAt;
         this.sentAt = sentAt;
         this.attemptCount = attemptCount;
         this.maxAttempts = maxAttempts;
@@ -49,8 +49,8 @@ public class MonitorItemDto {
         return processor;
     }
 
-    public LocalDateTime getLockedAt() {
-        return lockedAt;
+    public LocalDateTime getStartedAt() {
+        return startedAt;
     }
 
     public LocalDateTime getSentAt() {

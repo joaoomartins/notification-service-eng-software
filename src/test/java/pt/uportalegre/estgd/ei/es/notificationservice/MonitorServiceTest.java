@@ -77,19 +77,19 @@ class MonitorServiceTest {
     @Test
     void findQueueSummary_WhenDeliveryIsBeingProcessed_ShouldShowWhoIsProcessingIt() {
         NotificationDelivery delivery = database.add(NotificationPriority.HIGH);
-        LocalDateTime lockedAt = LocalDateTime.now();
-        database.markProcessing(delivery, "instance/worker-1", lockedAt);
+        LocalDateTime startedAt = LocalDateTime.now();
+        database.markProcessing(delivery, "instance/worker-1", startedAt);
 
         QueueSummaryDto summary = monitorService.findQueueSummary();
 
         assertEquals(1, summary.getProcessingItems().size());
 
-        MonitorItemDto item = summary.getProcessingItems().get(0);
+        MonitorItemDto item = summary.getProcessingItems().getFirst();
         assertEquals(delivery.getId(), item.getDeliveryId());
         assertEquals(delivery.getNotification().getId(), item.getNotificationId());
         assertEquals(NotificationPriority.HIGH, item.getPriority());
         assertEquals("instance/worker-1", item.getProcessor());
-        assertEquals(lockedAt, item.getLockedAt());
+        assertEquals(startedAt, item.getStartedAt());
         assertEquals(1, item.getAttemptCount());
         assertEquals(3, item.getMaxAttempts());
 

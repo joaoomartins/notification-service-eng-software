@@ -59,13 +59,6 @@ public class SimulatedEmailSender implements NotificationSender {
         this.delayMs = delayMs;
     }
 
-    public synchronized void reset() {
-        this.failuresLeft = 0;
-        this.alwaysFail = false;
-        this.delayMs = 0;
-        this.sentCount = 0;
-    }
-
     public synchronized int getFailuresLeft() {
         return failuresLeft;
     }
