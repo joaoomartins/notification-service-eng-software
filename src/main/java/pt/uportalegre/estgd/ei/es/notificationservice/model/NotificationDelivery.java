@@ -35,11 +35,11 @@ public class NotificationDelivery {
 
     private LocalDateTime sentAt;
 
-    protected NotificationDelivery() {
-    }
+    private String processorId;
 
-    public NotificationDelivery(Notification notification, NotificationType type) {
-        this(notification, type, 3);
+    private LocalDateTime startedAt;
+
+    protected NotificationDelivery() {
     }
 
     public NotificationDelivery(Notification notification, NotificationType type, int maxAttempts) {
@@ -97,5 +97,21 @@ public class NotificationDelivery {
 
     public void setSentAt(LocalDateTime sentAt) {
         this.sentAt = sentAt;
+    }
+
+    public String getProcessorId() {
+        return processorId;
+    }
+
+    public void setProcessorId(String processorId) {
+        this.processorId = processorId;
+    }
+
+    public LocalDateTime getStartedAt() {
+        return startedAt;
+    }
+
+    public void setStartedAt(LocalDateTime startedAt) {
+        this.startedAt = startedAt;
     }
 }

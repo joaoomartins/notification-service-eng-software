@@ -46,6 +46,7 @@ public class EmailNotificationSender implements NotificationSender {
         message.setSubject(emailDetails.getSubject());
         message.setText(delivery.getNotification().getContent());
 
+
         mailSender.send(message);
     }
 

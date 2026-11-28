@@ -1,8 +1,6 @@
 package pt.uportalegre.estgd.ei.es.notificationservice.controller;
 
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
@@ -10,7 +8,7 @@ import org.springframework.web.bind.annotation.*;
 import pt.uportalegre.estgd.ei.es.notificationservice.dto.DeliveryDetailsDto;
 import pt.uportalegre.estgd.ei.es.notificationservice.dto.EmailDetailsDto;
 import pt.uportalegre.estgd.ei.es.notificationservice.dto.EmailNotificationRequest;
-import pt.uportalegre.estgd.ei.es.notificationservice.model.Notification;
+import pt.uportalegre.estgd.ei.es.notificationservice.dto.NotificationListItem;
 import pt.uportalegre.estgd.ei.es.notificationservice.model.enums.NotificationPriority;
 import pt.uportalegre.estgd.ei.es.notificationservice.service.NotificationService;
 
@@ -26,9 +24,9 @@ public class NotificationController {
     @GetMapping("/notifications")
     public String listNotifications(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "5") int size, Model model) {
 
-        Page<Notification> notificationPage = notificationService.findPaginated(PageRequest.of(page, size, Sort.Direction.DESC, "createdAt"));
+        Page<NotificationListItem> notificationPage = notificationService.findNotificationPage(page, size);
 
-        model.addAttribute("notifications", notificationService.findNotificationItems(notificationPage.getContent()));
+        model.addAttribute("notifications", notificationPage.getContent());
 
         model.addAttribute("notificationPage", notificationPage);
         model.addAttribute("currentPage", page);
@@ -50,15 +48,15 @@ public class NotificationController {
                                      @RequestParam(required = false, defaultValue = "") String cc, @RequestParam(required = false, defaultValue = "") String bcc,
                                      @RequestParam(defaultValue = "NORMAL") NotificationPriority priority) {
 
-        Notification notification = notificationService.createEmailNotificationFromStrings(content, subject, to, cc, bcc, priority);
+        Long notificationId = notificationService.createEmailNotificationFromStrings(content, subject, to, cc, bcc, priority);
 
-        return "redirect:/notifications/" + notification.getId();
+        return "redirect:/notifications/" + notificationId;
     }
 
     @GetMapping("/notifications/{id}")
     public String viewNotification(@PathVariable Long id, Model model) {
 
-        model.addAttribute("notification", notificationService.findNotificationById(id));
+        model.addAttribute("notification", notificationService.findNotificationDetailsById(id));
 
         model.addAttribute("deliveries", notificationService.findDeliveryDetailsByNotificationId(id));
 

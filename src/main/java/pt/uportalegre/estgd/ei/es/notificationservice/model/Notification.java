@@ -50,10 +50,6 @@ public class Notification {
         return priority;
     }
 
-    public void setContent(String content) {
-        this.content = content;
-    }
-
     public LocalDateTime getCreatedAt() {
         return createdAt;
     }
