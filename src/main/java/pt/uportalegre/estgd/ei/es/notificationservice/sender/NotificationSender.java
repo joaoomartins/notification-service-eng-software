@@ -1,5 +1,6 @@
 package pt.uportalegre.estgd.ei.es.notificationservice.sender;
 
+import jakarta.websocket.SendResult;
 import pt.uportalegre.estgd.ei.es.notificationservice.model.NotificationDelivery;
 import pt.uportalegre.estgd.ei.es.notificationservice.model.enums.NotificationType;
 
