@@ -7,6 +7,7 @@ public class QueueSummaryDto {
     private final long processing;
     private final long sent;
     private final long failed;
+    private final long bounced;
     private final long pendingHigh;
     private final long pendingNormal;
     private final long pendingLow;
@@ -23,10 +24,26 @@ public class QueueSummaryDto {
             long pendingLow,
             List<MonitorItemDto> processingItems,
             List<MonitorItemDto> recentlySent) {
+        this(pending, processing, sent, failed, 0,
+                pendingHigh, pendingNormal, pendingLow, processingItems, recentlySent);
+    }
+
+    public QueueSummaryDto(
+            long pending,
+            long processing,
+            long sent,
+            long failed,
+            long bounced,
+            long pendingHigh,
+            long pendingNormal,
+            long pendingLow,
+            List<MonitorItemDto> processingItems,
+            List<MonitorItemDto> recentlySent) {
         this.pending = pending;
         this.processing = processing;
         this.sent = sent;
         this.failed = failed;
+        this.bounced = bounced;
         this.pendingHigh = pendingHigh;
         this.pendingNormal = pendingNormal;
         this.pendingLow = pendingLow;
@@ -48,6 +65,10 @@ public class QueueSummaryDto {
 
     public long getFailed() {
         return failed;
+    }
+
+    public long getBounced() {
+        return bounced;
     }
 
     public long getPendingHigh() {

@@ -1,3 +1,4 @@
+
 package pt.uportalegre.estgd.ei.es.notificationservice.controller;
 
 import org.springframework.data.domain.Page;
@@ -17,7 +18,9 @@ public class NotificationController {
 
     private final NotificationService notificationService;
 
-    public NotificationController(NotificationService notificationService) {
+    public NotificationController(
+            NotificationService notificationService) {
+
         this.notificationService = notificationService;
     }
 
@@ -37,18 +40,49 @@ public class NotificationController {
 
     @GetMapping("/notifications/new")
     public String showCreateForm(Model model) {
-        model.addAttribute("emailNotificationRequest", new EmailNotificationRequest());
-        model.addAttribute("priorities", NotificationPriority.values());
+
+        model.addAttribute(
+                "emailNotificationRequest", new EmailNotificationRequest()
+        );
+
+        model.addAttribute(
+                "priorities", NotificationPriority.values()
+        );
 
         return "notifications-form";
     }
 
     @PostMapping("/notifications")
-    public String createNotification(@RequestParam String content, @RequestParam String subject, @RequestParam String to,
-                                     @RequestParam(required = false, defaultValue = "") String cc, @RequestParam(required = false, defaultValue = "") String bcc,
-                                     @RequestParam(defaultValue = "NORMAL") NotificationPriority priority) {
+    public String createNotification(
+            @RequestParam String content,
 
-        Long notificationId = notificationService.createEmailNotificationFromStrings(content, subject, to, cc, bcc, priority);
+            @RequestParam(required = false, defaultValue = "")
+            String subject,
+
+            @RequestParam(required = false, defaultValue = "")
+            String to,
+
+            @RequestParam(required = false, defaultValue = "")
+            String cc,
+
+            @RequestParam(required = false, defaultValue = "")
+            String bcc,
+
+            @RequestParam(defaultValue = "NORMAL")
+            NotificationPriority priority,
+
+            @RequestParam(defaultValue = "false")
+            boolean sendEmail,
+
+            @RequestParam(defaultValue = "false")
+            boolean sendDiscord) {
+
+        Long notificationId =
+                notificationService.createNotificationFromStrings(
+                        content, subject, to,
+                        cc,bcc, priority,
+                        sendEmail, sendDiscord
+                );
 
         return "redirect:/notifications/" + notificationId;
     }
@@ -56,9 +90,13 @@ public class NotificationController {
     @GetMapping("/notifications/{id}")
     public String viewNotification(@PathVariable Long id, Model model) {
 
-        model.addAttribute("notification", notificationService.findNotificationDetailsById(id));
+        model.addAttribute(
+    "notification", notificationService.findNotificationDetailsById(id)
+        );
 
-        model.addAttribute("deliveries", notificationService.findDeliveryDetailsByNotificationId(id));
+        model.addAttribute(
+    "deliveries", notificationService.findDeliveryDetailsByNotificationId(id)
+        );
 
         return "notification-details";
     }
@@ -67,7 +105,9 @@ public class NotificationController {
     @ResponseBody
     public EmailDetailsDto getDeliveryDetails(@PathVariable Long deliveryId) {
 
-        return notificationService.findEmailDetailsByDeliveryId(deliveryId);
+        return notificationService.findEmailDetailsByDeliveryId(
+                deliveryId
+        );
     }
 
     @GetMapping("/deliveries/{deliveryId}/processing-details")
@@ -75,6 +115,8 @@ public class NotificationController {
     public DeliveryDetailsDto getProcessingDetails(
             @PathVariable Long deliveryId) {
 
-        return notificationService.findDeliveryDetailsById(deliveryId);
+        return notificationService.findDeliveryDetailsById(
+                deliveryId
+        );
     }
 }

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -21,8 +21,8 @@
         </a>
     </div>
 
-    <div class="row g-3 mb-4">
-        <div class="col-6 col-md-3">
+    <div class="row row-cols-2 row-cols-md-3 row-cols-xl-5 g-3 mb-4">
+        <div class="col">
             <div class="card shadow-sm text-center">
                 <div class="card-body">
                     <div class="text-muted small">Pending</div>
@@ -31,7 +31,7 @@
             </div>
         </div>
 
-        <div class="col-6 col-md-3">
+        <div class="col">
             <div class="card shadow-sm text-center">
                 <div class="card-body">
                     <div class="text-muted small">Processing</div>
@@ -40,7 +40,7 @@
             </div>
         </div>
 
-        <div class="col-6 col-md-3">
+        <div class="col">
             <div class="card shadow-sm text-center">
                 <div class="card-body">
                     <div class="text-muted small">Sent</div>
@@ -49,11 +49,19 @@
             </div>
         </div>
 
-        <div class="col-6 col-md-3">
+        <div class="col">
             <div class="card shadow-sm text-center">
                 <div class="card-body">
                     <div class="text-muted small">Failed</div>
                     <div class="h3 mb-0" th:text="${summary.failed}">0</div>
+                </div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="card shadow-sm text-center">
+                <div class="card-body">
+                    <div class="text-muted small">Bounced</div>
+                    <div class="h3 mb-0" th:text="${summary.bounced}">0</div>
                 </div>
             </div>
         </div>

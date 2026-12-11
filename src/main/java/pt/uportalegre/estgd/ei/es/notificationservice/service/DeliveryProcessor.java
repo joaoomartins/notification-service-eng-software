@@ -19,6 +19,7 @@ import pt.uportalegre.estgd.ei.es.notificationservice.model.NotificationDelivery
 import pt.uportalegre.estgd.ei.es.notificationservice.model.enums.DeliveryAttemptResult;
 import pt.uportalegre.estgd.ei.es.notificationservice.model.enums.NotificationPriority;
 import pt.uportalegre.estgd.ei.es.notificationservice.model.enums.NotificationStatus;
+import pt.uportalegre.estgd.ei.es.notificationservice.model.enums.NotificationType;
 import pt.uportalegre.estgd.ei.es.notificationservice.repository.DeliveryAttemptRepository;
 import pt.uportalegre.estgd.ei.es.notificationservice.repository.NotificationDeliveryRepository;
 import pt.uportalegre.estgd.ei.es.notificationservice.sender.NotificationSender;
@@ -152,14 +153,14 @@ public class DeliveryProcessor {
 
         Pageable window = PageRequest.of(0, claimWindow);
 
-        LocalDateTime agingCutoff =
+        LocalDateTime agingTime =
                 LocalDateTime.now().minus(agingThreshold);
 
         Optional<Long> aged = claimFirst(
                 processorId,
                 () -> deliveryRepository.findAgedIds(
                         NotificationStatus.PENDING,
-                        agingCutoff,
+                        agingTime,
                         window)
         );
 
@@ -223,11 +224,13 @@ public class DeliveryProcessor {
 
             SendOutcome outcome = trySend(deliveryId);
 
+
             if (outcome.successful()) {
 
-                if (bounceEnabled &&
-                        (outcome.messageId() == null
-                                || outcome.messageId().isBlank())) {
+                boolean requiresConfirmation = bounceEnabled && delivery.getType() == NotificationType.EMAIL;
+
+                if (requiresConfirmation &&
+                        (outcome.messageId() == null || outcome.messageId().isBlank())) {
 
                     return recordResult(
                             deliveryId, processorId, attemptNumber,
@@ -238,9 +241,8 @@ public class DeliveryProcessor {
                             null, null);
                 }
 
-                NotificationStatus nextStatus = bounceEnabled
-                        ? NotificationStatus.AWAITING_CONFIRMATION
-                        : NotificationStatus.SENT;
+                NotificationStatus nextStatus = requiresConfirmation
+                        ? NotificationStatus.AWAITING_CONFIRMATION: NotificationStatus.SENT;
 
                 return recordResult(
                         deliveryId, processorId, attemptNumber,
@@ -248,6 +250,7 @@ public class DeliveryProcessor {
                         DeliveryAttemptResult.SUCCESS,
                         null, outcome.messageId(), null);
             }
+
 
             Exception failure = outcome.failure();
 

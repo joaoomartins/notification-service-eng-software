@@ -1,57 +1,95 @@
+
 <!DOCTYPE html>
 <html lang="pt" xmlns:th="http://www.thymeleaf.org">
+
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1">
+
     <title>Notification Details</title>
 
-    <link rel="icon" type="image/x-icon" th:href="@{/favicon.ico(v=1)}" />
+    <link rel="icon"
+          type="image/x-icon"
+          th:href="@{/favicon.ico(v=1)}">
 
-    <!-- Bootstrap CSS Local -->
-    <link rel="stylesheet" th:href="@{/css/bootstrap.min.css}">
+    <link rel="stylesheet"
+          th:href="@{/css/bootstrap.min.css}">
 </head>
+
 <body class="bg-light">
 
 <div class="container py-5">
 
-    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <!-- Header and navigation -->
+    <div class="d-flex flex-wrap justify-content-between
+                align-items-center mb-4 gap-2">
+
         <h1 class="h2 mb-0">Notification Details</h1>
 
-        <a th:href="@{/notifications}"
-           class="btn btn-outline-secondary">
-            Back to List
-        </a>
+        <div class="d-flex flex-wrap gap-2">
+
+            <a th:href="@{/notifications}"
+               class="btn btn-outline-secondary">
+                Back to List
+            </a>
+
+            <a th:href="@{/notifications/new}"
+               class="btn btn-primary">
+                New Notification
+            </a>
+
+            <a th:href="@{/notifications/{id}(id=${notification.id})}"
+               class="btn btn-outline-primary">
+                Refresh Status
+            </a>
+
+        </div>
     </div>
 
-    <!-- Notification information -->
+    <!-- General information -->
     <div class="card shadow-sm mb-4">
+
         <div class="card-header bg-white">
-            <h2 class="h5 mb-0">General Information</h2>
+            <h2 class="h5 mb-0">
+                General Information
+            </h2>
         </div>
 
         <div class="card-body">
+
             <dl class="row mb-0">
+
                 <dt class="col-sm-3">ID</dt>
-                <dd class="col-sm-9" th:text="${notification.id}"></dd>
+                <dd class="col-sm-9"
+                    th:text="${notification.id}">
+                </dd>
 
                 <dt class="col-sm-3">Content</dt>
                 <dd class="col-sm-9"
                     style="white-space: pre-wrap;"
-                    th:text="${notification.content}"></dd>
+                    th:text="${notification.content}">
+                </dd>
 
                 <dt class="col-sm-3">Created At</dt>
                 <dd class="col-sm-9"
-                    th:text="${#temporals.format(notification.createdAt, 'dd/MM/yyyy HH:mm')}"></dd>
+                    th:text="${#temporals.format(
+                        notification.createdAt,
+                        'dd/MM/yyyy HH:mm')}">
+                </dd>
 
                 <dt class="col-sm-3">Priority</dt>
-                <dd class="col-sm-9" th:text="${notification.priority}"></dd>
+                <dd class="col-sm-9"
+                    th:text="${notification.priority}">
+                </dd>
+
             </dl>
         </div>
     </div>
 
-
     <!-- Deliveries -->
-    <div class="card shadow-sm">
+    <div class="card shadow-sm mb-4">
+
         <div class="card-header bg-white">
             <h2 class="h5 mb-0">Deliveries</h2>
         </div>
@@ -66,7 +104,9 @@
             <div th:unless="${#lists.isEmpty(deliveries)}"
                  class="table-responsive">
 
-                <table class="table table-striped table-hover align-middle mb-0">
+                <table class="table table-striped
+                              table-hover align-middle mb-0">
+
                     <thead class="table-dark">
                     <tr>
                         <th>Delivery ID</th>
@@ -74,38 +114,76 @@
                         <th>Status</th>
                         <th>Attempts</th>
                         <th>Sent Time</th>
+                        <th>Delivery Error</th>
                         <th>Details</th>
                     </tr>
                     </thead>
 
                     <tbody>
+
                     <tr th:each="delivery : ${deliveries}">
+
                         <td th:text="${delivery.id}"></td>
 
                         <td th:text="${delivery.type}"></td>
 
                         <td>
-                        <span class="badge"
-                              th:classappend="${delivery.status.name() == 'SENT'} ? ' text-bg-success' :
-                                  (${delivery.status.name() == 'FAILED'} ? ' text-bg-danger' :
-                                  (${delivery.status.name() == 'PROCESSING'} ? ' text-bg-info' : ' text-bg-warning'))"
-                              th:text="${delivery.status}">
-                        </span>
+                            <span class="badge"
+                                  th:classappend="${
+                                    delivery.status.name() == 'SENT'
+                                        ? ' text-bg-success'
+                                        : (
+                                            delivery.status.name() == 'FAILED'
+                                            or delivery.status.name() == 'BOUNCED'
+                                                ? ' text-bg-danger'
+                                                : (
+                                                    delivery.status.name() == 'PROCESSING'
+                                                        ? ' text-bg-info'
+                                                        : ' text-bg-warning'
+                                                )
+                                        )
+                                  }"
+                                  th:text="${delivery.status}">
+                            </span>
                         </td>
 
                         <td>
-                            <span th:text="${delivery.attemptCount + ' / ' + delivery.maxAttempts}"></span>
+                            <span th:text="${
+                                delivery.attemptCount
+                                + ' / '
+                                + delivery.maxAttempts
+                            }">
+                            </span>
                         </td>
 
-                        <td th:text="${delivery.sentAt != null
-                        ? #temporals.format(delivery.sentAt, 'dd/MM/yyyy HH:mm')
-                        : '-'}"></td>
+                        <td th:text="${
+                            delivery.sentAt != null
+                                ? #temporals.format(
+                                    delivery.sentAt,
+                                    'dd/MM/yyyy HH:mm'
+                                  )
+                                : '-'
+                        }">
+                        </td>
+
+                        <td class="text-break" style="min-width: 180px;">
+                            <span th:if="${delivery.bounceReason != null}"
+                                  class="text-danger"
+                                  th:text="${delivery.bounceReason}"></span>
+                            <span th:if="${delivery.bounceReason == null and delivery.lastErrorMessage != null}"
+                                  class="text-danger"
+                                  th:text="${delivery.lastErrorMessage}"></span>
+                            <span th:if="${delivery.bounceReason == null and delivery.lastErrorMessage == null}"
+                                  class="text-muted">-</span>
+                        </td>
 
                         <td>
                             <div class="d-flex flex-wrap gap-2">
 
                                 <button type="button"
-                                        th:if="${delivery.type.name() == 'EMAIL'}"
+                                        th:if="${
+                                            delivery.type.name() == 'EMAIL'
+                                        }"
                                         class="btn btn-outline-primary btn-sm"
                                         th:attr="data-delivery-id=${delivery.id}"
                                         onclick="showEmailDetails(this.dataset.deliveryId)">
@@ -121,7 +199,9 @@
 
                             </div>
                         </td>
+
                     </tr>
+
                     </tbody>
                 </table>
 
@@ -129,84 +209,147 @@
         </div>
     </div>
 
-    <!-- Processing details modal -->
-    <div class="modal fade"
-         id="processingDetailsModal"
-         tabindex="-1"
-         aria-labelledby="processingDetailsModalLabel"
-         aria-hidden="true">
+</div>
 
-        <div class="modal-dialog modal-xl modal-dialog-scrollable">
-            <div class="modal-content">
+<!-- Processing details modal -->
+<div class="modal fade"
+     id="processingDetailsModal"
+     tabindex="-1"
+     aria-labelledby="processingDetailsModalLabel"
+     aria-hidden="true">
 
-                <div class="modal-header">
-                    <h2 class="modal-title fs-5" id="processingDetailsModalLabel">
-                        Processing Details
-                    </h2>
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
 
-                    <button type="button"
-                            class="btn-close"
-                            data-bs-dismiss="modal"
-                            aria-label="Close">
-                    </button>
+        <div class="modal-content">
+
+            <div class="modal-header">
+
+                <h2 class="modal-title fs-5"
+                    id="processingDetailsModalLabel">
+                    Processing Details
+                </h2>
+
+                <button type="button"
+                        class="btn-close"
+                        data-bs-dismiss="modal"
+                        aria-label="Close">
+                </button>
+
+            </div>
+
+            <div class="modal-body">
+
+                <h3 class="h6">Current Status</h3>
+
+                <dl class="row">
+
+                    <dt class="col-sm-4">Delivery ID</dt>
+                    <dd class="col-sm-8"
+                        id="processingDeliveryId">
+                    </dd>
+
+                    <dt class="col-sm-4">Status</dt>
+                    <dd class="col-sm-8">
+                        <span id="processingStatus"
+                              class="badge">
+                        </span>
+                    </dd>
+
+                    <dt class="col-sm-4">Attempts</dt>
+                    <dd class="col-sm-8"
+                        id="processingAttempts">
+                    </dd>
+
+                    <dt class="col-sm-4">Sent Time</dt>
+                    <dd class="col-sm-8"
+                        id="processingSentAt">
+                    </dd>
+
+                </dl>
+
+                <!-- Failure or bounce information -->
+                <div id="processingErrorContainer"
+                     class="alert alert-danger d-none"
+                     role="alert">
+
+                    <strong id="processingErrorTitle">
+                        Delivery Error
+                    </strong>
+
+                    <p id="processingError"
+                       class="mb-0 mt-2 text-break"
+                       style="white-space: pre-wrap;">
+                    </p>
+
+                    <div id="bounceExtraDetails"
+                         class="d-none mt-3">
+
+                        <div>
+                            <strong>Failed Recipient:</strong>
+                            <span id="bounceFailedRecipient"></span>
+                        </div>
+
+                        <div class="mt-1">
+                            <strong>Bounce Type:</strong>
+                            <span id="bounceType"></span>
+                        </div>
+
+                        <div class="mt-1">
+                            <strong>Bounced At:</strong>
+                            <span id="bounceDate"></span>
+                        </div>
+
+                    </div>
+
                 </div>
 
-                <div class="modal-body">
+                <!-- Explain SMTP success vs delivery bounce -->
+                <div id="smtpSuccessExplanation"
+                     class="alert alert-info d-none">
 
-                    <h3 class="h6">Current Status</h3>
+                    <strong>SMTP accepted the message.</strong>
 
-                    <dl class="row">
-                        <dt class="col-sm-4">Delivery ID</dt>
-                        <dd class="col-sm-8" id="processingDeliveryId"></dd>
-
-                        <dt class="col-sm-4">Status</dt>
-                        <dd class="col-sm-8">
-                            <span id="processingStatus" class="badge"></span>
-                        </dd>
-
-                        <dt class="col-sm-4">Attempts</dt>
-                        <dd class="col-sm-8" id="processingAttempts"></dd>
-
-                        <dt class="col-sm-4">Sent Time</dt>
-                        <dd class="col-sm-8" id="processingSentAt"></dd>
-                    </dl>
-
-                    <div id="processingErrorContainer"
-                         class="alert alert-danger d-none">
-                        <strong>Last error</strong>
-                        <p id="processingError" class="mb-0 mt-1 text-break"></p>
-                    </div>
-
-                    <hr>
-
-                    <h3 class="h6">Processing History</h3>
-
-                    <div id="processingNoAttempts"
-                         class="alert alert-info d-none">
-                        No attempts have been recorded yet.
-                    </div>
-
-                    <div class="table-responsive">
-                        <table class="table table-striped table-hover align-middle">
-                            <thead class="table-dark">
-                            <tr>
-                                <th>Attempt</th>
-                                <th>Date</th>
-                                <th>Result</th>
-                                <th>Error</th>
-                            </tr>
-                            </thead>
-
-                            <tbody id="processingHistoryBody"></tbody>
-                        </table>
-                    </div>
+                    <p class="mb-0 mt-1">
+                        The SMTP attempt was successful, but
+                        the destination server later reported
+                        a delivery rejection. The attempt remains
+                        SUCCESS in the processing history.
+                    </p>
 
                 </div>
+
+                <hr>
+
+                <h3 class="h6">Processing History</h3>
+
+                <div id="processingNoAttempts"
+                     class="alert alert-info d-none">
+                    No attempts have been recorded yet.
+                </div>
+
+                <div class="table-responsive">
+
+                    <table class="table table-striped
+                                  table-hover align-middle">
+
+                        <thead class="table-dark">
+                        <tr>
+                            <th>Attempt</th>
+                            <th>Date</th>
+                            <th>Result</th>
+                            <th>Error</th>
+                        </tr>
+                        </thead>
+
+                        <tbody id="processingHistoryBody"></tbody>
+
+                    </table>
+
+                </div>
+
             </div>
         </div>
     </div>
-
-
 </div>
 
 <!-- Email details modal -->
@@ -217,10 +360,13 @@
      aria-hidden="true">
 
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
+
         <div class="modal-content">
 
             <div class="modal-header">
-                <h2 class="modal-title fs-5" id="emailDetailsModalLabel">
+
+                <h2 class="modal-title fs-5"
+                    id="emailDetailsModalLabel">
                     Email Details
                 </h2>
 
@@ -229,29 +375,44 @@
                         data-bs-dismiss="modal"
                         aria-label="Close">
                 </button>
+
             </div>
 
             <div class="modal-body">
 
                 <div class="mb-3">
+
                     <strong>Subject</strong>
-                    <p id="emailSubject" class="mb-0"></p>
+
+                    <p id="emailSubject"
+                       class="mb-0">
+                    </p>
+
                 </div>
 
                 <hr>
 
                 <div class="mb-3">
+
                     <strong>Recipients</strong>
-                    <ul id="emailRecipients" class="list-group mt-2"></ul>
+
+                    <ul id="emailRecipients"
+                        class="list-group mt-2">
+                    </ul>
+
                 </div>
 
                 <hr>
 
                 <div>
+
                     <strong>Content</strong>
+
                     <p id="emailContent"
                        class="border rounded bg-light p-3 mt-2 mb-0"
-                       style="white-space: pre-wrap;"></p>
+                       style="white-space: pre-wrap;">
+                    </p>
+
                 </div>
 
             </div>
@@ -259,12 +420,22 @@
     </div>
 </div>
 
+<!-- Bootstrap JavaScript -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
 <script>
+
+    // --------------------------------------------
+    // Email details
+    // --------------------------------------------
+
     async function showEmailDetails(deliveryId) {
+
         try {
-            const response = await fetch(`/deliveries/${deliveryId}/details`);
+
+            const response = await fetch(
+                `/deliveries/${deliveryId}/details`
+            );
 
             if (!response.ok) {
                 alert("Could not load the email details.");
@@ -279,10 +450,13 @@
             document.getElementById("emailContent").textContent =
                 email.content ?? "";
 
-            const recipientsList = document.getElementById("emailRecipients");
+            const recipientsList =
+                document.getElementById("emailRecipients");
+
             recipientsList.replaceChildren();
 
             for (const recipient of (email.recipients ?? [])) {
+
                 const item = document.createElement("li");
                 item.className = "list-group-item";
 
@@ -294,6 +468,7 @@
                 address.textContent = recipient.emailAddress;
 
                 item.append(type, address);
+
                 recipientsList.appendChild(item);
             }
 
@@ -302,13 +477,24 @@
             ).show();
 
         } catch (error) {
-            alert("An error occurred while loading the email details.");
+
+            alert(
+                "An error occurred while loading the email details."
+            );
+
             console.error(error);
         }
     }
 
+
+    // --------------------------------------------
+    // Processing details
+    // --------------------------------------------
+
     async function showProcessingDetails(deliveryId) {
+
         try {
+
             const response = await fetch(
                 `/deliveries/${deliveryId}/processing-details`
             );
@@ -320,93 +506,252 @@
 
             const delivery = await response.json();
 
-            document.getElementById("processingDeliveryId").textContent =
-                delivery.id;
+            // Basic delivery information
+            document.getElementById(
+                "processingDeliveryId"
+            ).textContent = delivery.id ?? "-";
 
-            const statusElement = document.getElementById("processingStatus");
-            statusElement.textContent = delivery.status;
+            const statusElement =
+                document.getElementById("processingStatus");
+
+            statusElement.textContent = delivery.status ?? "-";
             statusElement.className = "badge";
 
             if (delivery.status === "SENT") {
+
                 statusElement.classList.add("text-bg-success");
-            } else if (delivery.status === "FAILED") {
+
+            } else if (
+                delivery.status === "FAILED" ||
+                delivery.status === "BOUNCED"
+            ) {
+
                 statusElement.classList.add("text-bg-danger");
+
             } else if (delivery.status === "PROCESSING") {
+
                 statusElement.classList.add("text-bg-info");
+
             } else {
+
                 statusElement.classList.add("text-bg-warning");
             }
 
-            document.getElementById("processingAttempts").textContent =
+            document.getElementById(
+                "processingAttempts"
+            ).textContent =
                 `${delivery.attemptCount} / ${delivery.maxAttempts}`;
 
-            document.getElementById("processingSentAt").textContent =
-                delivery.sentAt
-                    ? new Date(delivery.sentAt).toLocaleString("pt-PT")
-                    : "-";
+            document.getElementById(
+                "processingSentAt"
+            ).textContent =
+                formatDate(delivery.sentAt);
+
+
+            // --------------------------------------------
+            // Delivery errors and bounces
+            // --------------------------------------------
 
             const errorContainer =
-                document.getElementById("processingErrorContainer");
+                document.getElementById(
+                    "processingErrorContainer"
+                );
 
-            const errorElement = document.getElementById("processingError");
+            const errorTitle =
+                document.getElementById(
+                    "processingErrorTitle"
+                );
 
-            if (delivery.status === "FAILED") {
+            const errorElement =
+                document.getElementById(
+                    "processingError"
+                );
+
+            const bounceExtraDetails =
+                document.getElementById(
+                    "bounceExtraDetails"
+                );
+
+            const smtpSuccessExplanation =
+                document.getElementById(
+                    "smtpSuccessExplanation"
+                );
+
+            // Reset details from previous modal opening
+            errorContainer.classList.add("d-none");
+            bounceExtraDetails.classList.add("d-none");
+            smtpSuccessExplanation.classList.add("d-none");
+
+            errorElement.textContent = "";
+
+            if (delivery.bounceReason) {
+
+                errorTitle.textContent =
+                    "Delivery Rejected (BOUNCE)";
+
                 errorElement.textContent =
-                    delivery.lastErrorMessage || "No error details available.";
+                    delivery.bounceReason;
+
+                document.getElementById(
+                    "bounceFailedRecipient"
+                ).textContent =
+                    delivery.failedRecipient ?? "-";
+
+                document.getElementById(
+                    "bounceType"
+                ).textContent =
+                    delivery.permanentBounce === true
+                        ? "Permanent"
+                        : delivery.permanentBounce === false
+                            ? "Temporary"
+                            : "Unknown";
+
+                document.getElementById(
+                    "bounceDate"
+                ).textContent =
+                    formatDate(delivery.bouncedAt);
 
                 errorContainer.classList.remove("d-none");
-            } else {
-                errorElement.textContent = "";
-                errorContainer.classList.add("d-none");
+                bounceExtraDetails.classList.remove("d-none");
+
+                // SUCCESS refers to SMTP acceptance,
+                // not guaranteed final delivery.
+                const hadSuccessfulAttempt =
+                    (delivery.attempts ?? []).some(
+                        attempt => attempt.result === "SUCCESS"
+                    );
+
+                if (hadSuccessfulAttempt) {
+                    smtpSuccessExplanation.classList.remove(
+                        "d-none"
+                    );
+                }
+
+            } else if (delivery.lastErrorMessage) {
+
+                errorTitle.textContent =
+                    "Processing Error";
+
+                errorElement.textContent =
+                    delivery.lastErrorMessage;
+
+                errorContainer.classList.remove("d-none");
             }
 
+
+            // --------------------------------------------
+            // Processing history
+            // --------------------------------------------
+
             const historyBody =
-                document.getElementById("processingHistoryBody");
+                document.getElementById(
+                    "processingHistoryBody"
+                );
 
             historyBody.replaceChildren();
 
             const attempts = delivery.attempts ?? [];
 
-            document.getElementById("processingNoAttempts")
-                .classList.toggle("d-none", attempts.length > 0);
+            document.getElementById(
+                "processingNoAttempts"
+            ).classList.toggle(
+                "d-none",
+                attempts.length > 0
+            );
 
             for (const attempt of attempts) {
+
                 const row = document.createElement("tr");
 
-                const numberCell = document.createElement("td");
-                numberCell.textContent = attempt.attemptNumber;
+                // Attempt number
+                const numberCell =
+                    document.createElement("td");
 
-                const dateCell = document.createElement("td");
-                dateCell.textContent = attempt.attemptedAt
-                    ? new Date(attempt.attemptedAt).toLocaleString("pt-PT")
-                    : "-";
+                numberCell.textContent =
+                    attempt.attemptNumber ?? "-";
 
-                const resultCell = document.createElement("td");
-                const badge = document.createElement("span");
-                badge.className = "badge " +
-                    (attempt.result === "SUCCESS"
-                        ? "text-bg-success"
-                        : "text-bg-danger");
-                badge.textContent = attempt.result;
-                resultCell.appendChild(badge);
+                // Attempt date
+                const dateCell =
+                    document.createElement("td");
 
-                const errorCell = document.createElement("td");
+                dateCell.textContent =
+                    formatDate(attempt.attemptedAt);
+
+                // Attempt result
+                const resultCell =
+                    document.createElement("td");
+
+                const resultBadge =
+                    document.createElement("span");
+
+                resultBadge.className =
+                    "badge " +
+                    (
+                        attempt.result === "SUCCESS"
+                            ? "text-bg-success"
+                            : "text-bg-danger"
+                    );
+
+                resultBadge.textContent =
+                    attempt.result ?? "-";
+
+                resultCell.appendChild(resultBadge);
+
+                // Attempt error
+                const errorCell =
+                    document.createElement("td");
+
                 errorCell.className = "text-break";
-                errorCell.textContent = attempt.errorMessage || "-";
 
-                row.append(numberCell, dateCell, resultCell, errorCell);
+                errorCell.textContent =
+                    attempt.errorMessage || "-";
+
+                row.append(
+                    numberCell,
+                    dateCell,
+                    resultCell,
+                    errorCell
+                );
+
                 historyBody.appendChild(row);
             }
 
             bootstrap.Modal.getOrCreateInstance(
-                document.getElementById("processingDetailsModal")
+                document.getElementById(
+                    "processingDetailsModal"
+                )
             ).show();
 
         } catch (error) {
-            alert("An error occurred while loading the processing details.");
+
+            alert(
+                "An error occurred while loading the processing details."
+            );
+
             console.error(error);
         }
     }
+
+
+    // --------------------------------------------
+    // Date formatting
+    // --------------------------------------------
+
+    function formatDate(value) {
+
+        if (!value) {
+            return "-";
+        }
+
+        const date = new Date(value);
+
+        if (Number.isNaN(date.getTime())) {
+            return value;
+        }
+
+        return date.toLocaleString("pt-PT");
+    }
+
 </script>
 
 </body>

@@ -1,100 +1,224 @@
 
 <!DOCTYPE html>
 <html lang="pt" xmlns:th="http://www.thymeleaf.org">
+
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1">
+
     <title>Create Notification</title>
 
-    <link rel="icon" type="image/x-icon" th:href="@{/favicon.ico(v=1)}">
-    <link rel="stylesheet" th:href="@{/css/bootstrap.min.css}">
+    <link rel="icon"
+          type="image/x-icon"
+          th:href="@{/favicon.ico(v=1)}">
+
+    <link rel="stylesheet"
+          th:href="@{/css/bootstrap.min.css}">
 </head>
+
 <body class="bg-light">
 
 <div class="container py-5">
+
     <div class="row justify-content-center">
+
         <div class="col-12 col-lg-8">
 
             <div class="mb-4">
-                <h1 class="h2">Create an Email Notification</h1>
+
+                <h1 class="h2">Create Notification</h1>
+
                 <p class="text-secondary mb-0">
-                    Fill in the email details. The notification will be processed automatically.
+                    Select the delivery channels and fill in
+                    the notification details.
                 </p>
+
             </div>
 
             <div class="card shadow-sm">
+
                 <div class="card-body p-4">
 
-                    <form th:action="@{/notifications}" method="post">
+                    <form th:action="@{/notifications}"
+                          method="post"
+                          id="notificationForm">
 
-                        <div class="mb-3">
-                            <label for="to" class="form-label">
-                                TO Recipients <span class="text-danger">*</span>
+                        <!-- DELIVERY CHANNELS -->
+
+                        <div class="mb-4">
+
+                            <label class="form-label fw-bold">
+                                Delivery Channels
                             </label>
-                            <input type="text"
-                                   class="form-control"
-                                   id="to"
-                                   name="to"
-                                   required
-                                   placeholder="email1@exemplo.pt, email2@exemplo.pt">
-                            <div class="form-text">
-                                Required. Separate multiple email addresses with commas.
+
+                            <div class="form-check">
+
+                                <input class="form-check-input"
+                                       type="checkbox"
+                                       id="sendEmail"
+                                       name="sendEmail"
+                                       value="true"
+                                       checked>
+
+                                <label class="form-check-label"
+                                       for="sendEmail">
+                                    Email
+                                </label>
+
                             </div>
+
+                            <div class="form-check">
+
+                                <input class="form-check-input"
+                                       type="checkbox"
+                                       id="sendDiscord"
+                                       name="sendDiscord"
+                                       value="true">
+
+                                <label class="form-check-label"
+                                       for="sendDiscord">
+                                    Discord
+                                </label>
+
+                            </div>
+
+                            <div class="form-text">
+                                You can select one or both delivery channels.
+                            </div>
+
                         </div>
 
-                        <div class="mb-3">
-                            <label for="cc" class="form-label">CC Recipients</label>
-                            <input type="text"
-                                   class="form-control"
-                                   id="cc"
-                                   name="cc"
-                                   placeholder="email3@exemplo.pt, email4@exemplo.pt">
+                        <!-- EMAIL FIELDS -->
+
+                        <div id="emailFields">
+
+                            <!-- TO -->
+
+                            <div class="mb-3">
+
+                                <label for="to" class="form-label">
+                                    TO Recipients
+                                    <span class="text-danger">*</span>
+                                </label>
+
+                                <input type="text"
+                                       class="form-control"
+                                       id="to"
+                                       name="to"
+                                       required
+                                       placeholder="email1@exemplo.pt, email2@exemplo.pt">
+
+                                <div class="form-text">
+                                    Separate multiple email addresses
+                                    with commas.
+                                </div>
+
+                            </div>
+
+                            <!-- CC -->
+
+                            <div class="mb-3">
+
+                                <label for="cc" class="form-label">
+                                    CC Recipients
+                                </label>
+
+                                <input type="text"
+                                       class="form-control"
+                                       id="cc"
+                                       name="cc"
+                                       placeholder="email3@exemplo.pt, email4@exemplo.pt">
+
+                            </div>
+
+                            <!-- BCC -->
+
+                            <div class="mb-3">
+
+                                <label for="bcc" class="form-label">
+                                    BCC Recipients
+                                </label>
+
+                                <input type="text"
+                                       class="form-control"
+                                       id="bcc"
+                                       name="bcc"
+                                       placeholder="email5@exemplo.pt">
+
+                            </div>
+
+                            <!-- SUBJECT -->
+
+                            <div class="mb-3">
+
+                                <label for="subject" class="form-label">
+                                    Subject
+                                    <span class="text-danger">*</span>
+                                </label>
+
+                                <input type="text"
+                                       class="form-control"
+                                       id="subject"
+                                       name="subject"
+                                       required>
+
+                            </div>
+
                         </div>
 
-                        <div class="mb-3">
-                            <label for="bcc" class="form-label">BCC Recipients</label>
-                            <input type="text"
-                                   class="form-control"
-                                   id="bcc"
-                                   name="bcc"
-                                   placeholder="email5@exemplo.pt">
-                        </div>
+                        <!-- PRIORITY -->
 
                         <div class="mb-3">
-                            <label for="subject" class="form-label">
-                                Subject <span class="text-danger">*</span>
+
+                            <label for="priority" class="form-label">
+                                Priority
                             </label>
-                            <input type="text"
-                                   class="form-control"
-                                   id="subject"
-                                   name="subject"
-                                   required>
-                        </div>
 
-                        <div class="mb-3">
-                            <label for="priority" class="form-label">Priority</label>
-                            <select class="form-select" id="priority" name="priority" required>
+                            <select class="form-select"
+                                    id="priority"
+                                    name="priority"
+                                    required>
+
                                 <option th:each="p : ${priorities}"
                                         th:value="${p}"
                                         th:text="${p}"
-                                        th:selected="${p.name() == 'NORMAL'}"></option>
+                                        th:selected="${p.name() == 'NORMAL'}">
+                                </option>
+
                             </select>
+
                         </div>
 
+                        <!-- CONTENT -->
+
                         <div class="mb-3">
+
                             <label for="content" class="form-label">
-                                Content <span class="text-danger">*</span>
+                                Content
+                                <span class="text-danger">*</span>
                             </label>
+
                             <textarea class="form-control"
                                       id="content"
                                       name="content"
                                       required
                                       rows="6"
                                       placeholder="Write your notification here..."></textarea>
+
+                            <div class="form-text">
+                                Discord supports a maximum of
+                                2000 characters per message.
+                            </div>
+
                         </div>
 
+                        <!-- ACTIONS -->
+
                         <div class="d-flex flex-wrap gap-2">
-                            <button type="submit" class="btn btn-primary">
+
+                            <button type="submit"
+                                    class="btn btn-primary">
                                 Create Notification
                             </button>
 
@@ -102,16 +226,81 @@
                                class="btn btn-outline-secondary ms-sm-auto">
                                 Cancel
                             </a>
+
                         </div>
 
                     </form>
 
                 </div>
+
             </div>
 
         </div>
+
     </div>
+
 </div>
+
+<script>
+    const sendEmail = document.getElementById("sendEmail");
+    const sendDiscord = document.getElementById("sendDiscord");
+
+    const emailFields = document.getElementById("emailFields");
+
+    const toInput = document.getElementById("to");
+    const subjectInput = document.getElementById("subject");
+    const contentInput = document.getElementById("content");
+
+    const notificationForm =
+        document.getElementById("notificationForm");
+
+    function updateDeliveryChannels() {
+
+        const emailSelected = sendEmail.checked;
+        const discordSelected = sendDiscord.checked;
+
+        // Show email fields only when needed.
+        emailFields.hidden = !emailSelected;
+
+        // Email fields are mandatory only for EMAIL.
+        toInput.required = emailSelected;
+        subjectInput.required = emailSelected;
+
+        // Discord message size limit.
+        if (discordSelected) {
+            contentInput.maxLength = 2000;
+        } else {
+            contentInput.removeAttribute("maxlength");
+        }
+    }
+
+    sendEmail.addEventListener(
+        "change",
+        updateDeliveryChannels
+    );
+
+    sendDiscord.addEventListener(
+        "change",
+        updateDeliveryChannels
+    );
+
+    notificationForm.addEventListener(
+        "submit",
+        function (event) {
+
+            if (!sendEmail.checked && !sendDiscord.checked) {
+
+                event.preventDefault();
+
+                alert(
+                    "Please select at least one delivery channel."
+                );
+            }
+        }
+    );
+
+    updateDeliveryChannels();
+</script>
 
 </body>
 </html>

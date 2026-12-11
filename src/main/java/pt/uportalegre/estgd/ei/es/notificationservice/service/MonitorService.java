@@ -27,6 +27,7 @@ public class MonitorService {
                 deliveryRepository.countByStatus(NotificationStatus.PROCESSING),
                 deliveryRepository.countByStatus(NotificationStatus.SENT),
                 deliveryRepository.countByStatus(NotificationStatus.FAILED),
+                deliveryRepository.countByStatus(NotificationStatus.BOUNCED),
                 deliveryRepository.countByStatusAndNotificationPriority(NotificationStatus.PENDING, NotificationPriority.HIGH),
                 deliveryRepository.countByStatusAndNotificationPriority(NotificationStatus.PENDING, NotificationPriority.NORMAL),
                 deliveryRepository.countByStatusAndNotificationPriority(NotificationStatus.PENDING, NotificationPriority.LOW),

@@ -1,0 +1,134 @@
+
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1">
+
+    <title>My Notifications</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f5f6f8;
+            color: #24292f;
+            margin: 0;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 40px auto;
+            padding: 0 20px;
+        }
+
+        .card {
+            background: white;
+            border: 1px solid #dfe3e8;
+            border-radius: 10px;
+            padding: 24px;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th, td {
+            padding: 12px;
+            border-bottom: 1px solid #e5e7eb;
+            text-align: left;
+        }
+
+        th { background: #f3f4f6; }
+
+        a { color: #2563eb; }
+
+        .error { color: #b91c1c; }
+
+        .empty {
+            color: #667085;
+            padding: 20px 0;
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <div class="header">
+        <h1>My Notifications</h1>
+        <a th:href="@{/notifications/new}">
+            Create notification
+        </a>
+    </div>
+
+    <div class="card">
+
+        <p th:if="${error}"
+           class="error"
+           th:text="${error}"></p>
+
+        <div th:if="${notifications != null}">
+
+            <p class="empty"
+               th:if="${#lists.isEmpty(notifications)}">
+                This app has not yet set up any notifications.
+            </p>
+
+            <table th:unless="${#lists.isEmpty(notifications)}">
+
+                <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Content</th>
+                    <th>Priority</th>
+                    <th>Created At</th>
+                    <th>Details</th>
+                </tr>
+                </thead>
+
+                <tbody>
+                <tr th:each="notification : ${notifications}">
+                    <td th:text="${notification['id']}"></td>
+
+                    <td th:text="${notification['content']}"></td>
+
+                    <td th:text="${notification['priority']}"></td>
+
+                    <td class="formatted-date" th:attr="data-date=${notification['createdAt']}" th:text="${notification['createdAt']}"></td>
+
+                    <td>
+                        <a th:href="@{/notifications/{id}
+                            (id=${notification['id']})}">
+                            View
+                        </a>
+                    </td>
+                </tr>
+                </tbody>
+
+            </table>
+        </div>
+
+    </div>
+</div>
+<script>
+    document.querySelectorAll('.formatted-date').forEach(element => {
+        const date = new Date(element.dataset.date);
+        if (Number.isNaN(date.getTime())) return;
+        element.textContent = new Intl.DateTimeFormat('en-GB', {
+            day: '2-digit', month: '2-digit', year: 'numeric',
+            hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+        }).format(date);
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,245 @@
+
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1">
+
+    <title>Notification Client</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f5f6f8;
+            color: #24292f;
+            margin: 0;
+        }
+
+        .container {
+            max-width: 760px;
+            margin: 40px auto;
+            padding: 0 20px;
+        }
+
+        .card {
+            background: white;
+            border: 1px solid #dfe3e8;
+            border-radius: 10px;
+            padding: 28px;
+        }
+
+        h1 { margin-bottom: 6px; }
+
+        .subtitle {
+            color: #667085;
+            margin-bottom: 25px;
+        }
+
+        label {
+            display: block;
+            margin-top: 15px;
+            margin-bottom: 6px;
+            font-weight: 600;
+        }
+
+        input[type=text], select, textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #cbd0d7;
+            border-radius: 6px;
+            box-sizing: border-box;
+            font: inherit;
+        }
+
+        .channels {
+            display: flex;
+            gap: 24px;
+            margin: 12px 0 22px;
+        }
+
+        .channels label {
+            margin: 0;
+            font-weight: normal;
+        }
+
+        button {
+            margin-top: 22px;
+            background: #2563eb;
+            border: none;
+            color: white;
+            padding: 12px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font: inherit;
+        }
+
+        .error {
+            padding: 12px;
+            border: 1px solid #e6a3a3;
+            background: #fff1f1;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            overflow-wrap: anywhere;
+        }
+
+        .footer {
+            color: #667085;
+            font-size: 13px;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <h1>Notification Client</h1>
+
+    <p class="subtitle">
+        External application — communication via REST API
+    </p>
+
+    <div class="card">
+
+        <div th:if="${error}"
+             class="error"
+             th:text="${error}">
+        </div>
+
+        <form th:action="@{/notifications}"
+              method="post"
+              id="notificationForm">
+
+            <label>Delivery channels</label>
+
+            <div class="channels">
+
+                <label>
+                    <input type="checkbox"
+                           id="sendEmail"
+                           name="sendEmail"
+                           value="true"
+                           checked>
+                    EMAIL
+                </label>
+
+                <label>
+                    <input type="checkbox"
+                           id="sendDiscord"
+                           name="sendDiscord"
+                           value="true">
+                    DISCORD
+                </label>
+
+            </div>
+
+            <div id="emailFields">
+
+                <label for="to">TO recipients</label>
+                <input type="text"
+                       id="to"
+                       name="to"
+                       required
+                       placeholder="recipient@example.com">
+
+                <label for="cc">CC (optional)</label>
+                <input type="text" id="cc" name="cc">
+
+                <label for="bcc">BCC (optional)</label>
+                <input type="text" id="bcc" name="bcc">
+
+                <label for="subject">Subject</label>
+                <input type="text"
+                       id="subject"
+                       name="subject"
+                       required>
+
+            </div>
+
+
+            <div id="discordFields" hidden>
+
+                <label for="discordTitle">
+                    Discord title (optional)
+                </label>
+
+                <input type="text"
+                       id="discordTitle"
+                       name="discordTitle"
+                       maxlength="256"
+                       placeholder="E.g. System alert">
+
+            </div>
+
+
+            <label for="priority">Priority</label>
+
+            <select id="priority" name="priority">
+                <option th:each="priority : ${priorities}"
+                        th:value="${priority}"
+                        th:text="${priority}"
+                        th:selected="${priority == 'NORMAL'}">
+                </option>
+            </select>
+
+            <label for="content">Content</label>
+
+            <textarea id="content"
+                      name="content"
+                      rows="6"
+                      required></textarea>
+
+            <button type="submit">
+                Create notification
+            </button>
+        </form>
+
+        <p class="footer">
+            Processing is handled by the Notification Service.
+            This application does not access MySQL directly.
+        </p>
+
+    </div>
+</div>
+
+<script>
+    const email = document.getElementById("sendEmail");
+    const discord = document.getElementById("sendDiscord");
+
+    const emailFields = document.getElementById("emailFields");
+    const to = document.getElementById("to");
+    const subject = document.getElementById("subject");
+    const content = document.getElementById("content");
+
+    function updateChannels() {
+        emailFields.hidden = !email.checked;
+        document.getElementById("discordFields").hidden = !discord.checked;
+
+        to.required = email.checked;
+        subject.required = email.checked;
+
+        if (discord.checked) {
+            content.maxLength = 2000;
+        } else {
+            content.removeAttribute("maxlength");
+        }
+    }
+
+    email.addEventListener("change", updateChannels);
+    discord.addEventListener("change", updateChannels);
+
+    document.getElementById("notificationForm")
+        .addEventListener("submit", function(event) {
+
+            if (!email.checked && !discord.checked) {
+                event.preventDefault();
+                alert("Select at least one delivery channel.");
+            }
+        });
+
+    updateChannels();
+</script>
+
+</body>
+</html>

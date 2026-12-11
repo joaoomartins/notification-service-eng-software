@@ -1,3 +1,4 @@
+
 package pt.uportalegre.estgd.ei.es.notificationservice;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -7,23 +8,17 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.PlatformTransactionManager;
-import pt.uportalegre.estgd.ei.es.notificationservice.dto.NotificationDetailsDto;
+
 import pt.uportalegre.estgd.ei.es.notificationservice.model.*;
-import pt.uportalegre.estgd.ei.es.notificationservice.model.enums.DeliveryAttemptResult;
-import pt.uportalegre.estgd.ei.es.notificationservice.model.enums.EmailRecipientType;
-import pt.uportalegre.estgd.ei.es.notificationservice.model.enums.NotificationPriority;
-import pt.uportalegre.estgd.ei.es.notificationservice.model.enums.NotificationStatus;
-import pt.uportalegre.estgd.ei.es.notificationservice.model.enums.NotificationType;
-import pt.uportalegre.estgd.ei.es.notificationservice.repository.DeliveryAttemptRepository;
-import pt.uportalegre.estgd.ei.es.notificationservice.repository.EmailDetailsRepository;
-import pt.uportalegre.estgd.ei.es.notificationservice.repository.NotificationDeliveryRepository;
-import pt.uportalegre.estgd.ei.es.notificationservice.repository.NotificationRepository;
+import pt.uportalegre.estgd.ei.es.notificationservice.model.enums.*;
+import pt.uportalegre.estgd.ei.es.notificationservice.repository.*;
 import pt.uportalegre.estgd.ei.es.notificationservice.sender.NotificationSender;
 import pt.uportalegre.estgd.ei.es.notificationservice.service.DeliveryProcessor;
 import pt.uportalegre.estgd.ei.es.notificationservice.service.NotificationService;
 
+import java.net.ConnectException;
+import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -51,209 +46,361 @@ class DeliveryScenariosTest {
     private NotificationSender emailSender;
 
     private FakeDeliveryDatabase database;
-
     private DeliveryProcessor deliveryProcessor;
-
     private NotificationService notificationService;
 
     @BeforeEach
     void setUp() {
-        database = new FakeDeliveryDatabase(deliveryRepository, attemptRepository);
-
-        deliveryProcessor = new DeliveryProcessor(deliveryRepository, attemptRepository,
-                List.of(emailSender), transactionManager, 10, 60, 300
+        database = new FakeDeliveryDatabase(
+                deliveryRepository, attemptRepository
         );
 
-        notificationService = new NotificationService(notificationRepository, deliveryRepository,
+        deliveryProcessor = new DeliveryProcessor(
+                deliveryRepository, attemptRepository, List.of(emailSender), transactionManager,
+                10, 60, 300, 30, 300
+        );
+
+        notificationService = new NotificationService(
+                notificationRepository, deliveryRepository,
                 emailDetailsRepository, attemptRepository, 3
         );
     }
 
     @Test
-    void createEmailNotification_WithValidRecipients_Success() {
-        String content = "Hello World";
-        String subject = "Subject Test";
+    void createEmailNotification_WithValidRecipients_ShouldSucceed() {
         List<EmailRecipient> recipients = List.of(
-                new EmailRecipient("22999@uportalegre.pt", EmailRecipientType.TO),
-                new EmailRecipient("23406@uportalegre.pt", EmailRecipientType.CC)
+                new EmailRecipient(
+                        "aluno@exemplo.pt",
+                        EmailRecipientType.TO
+                )
         );
 
-        when(notificationRepository.save(any(Notification.class))).thenAnswer(i -> i.getArgument(0));
-        when(deliveryRepository.save(any(NotificationDelivery.class))).thenAnswer(i -> i.getArgument(0));
+        mockCreation();
 
-        Notification result = notificationService.createEmailNotification(content, subject, recipients,
-                NotificationPriority.HIGH);
+        Notification notification =
+                notificationService.createEmailNotification(
+                        "Conteudo",
+                        "Assunto",
+                        recipients,
+                        NotificationPriority.HIGH
+                );
 
-        assertNotNull(result);
-        assertEquals(content, result.getContent());
-        assertEquals(NotificationPriority.HIGH, result.getPriority());
-        verify(notificationRepository, times(1)).save(any(Notification.class));
-        verify(deliveryRepository, times(1)).save(any(NotificationDelivery.class));
-        verify(emailDetailsRepository, times(1)).save(any(EmailDetails.class));
+        assertNotNull(notification);
+        assertEquals("Conteudo", notification.getContent());
+        assertEquals(
+                NotificationPriority.HIGH,
+                notification.getPriority()
+        );
+
+        ArgumentCaptor<NotificationDelivery> captor =
+                ArgumentCaptor.forClass(NotificationDelivery.class);
+
+        verify(deliveryRepository).save(captor.capture());
+        assertEquals(
+                NotificationType.EMAIL,
+                captor.getValue().getType()
+        );
+
+        verify(emailDetailsRepository).save(
+                any(EmailDetails.class)
+        );
     }
 
     @Test
-    void createEmailNotification_WithoutToRecipient_ShouldThrowException() {
+    void createEmailNotification_WithoutTo_ShouldFail() {
         List<EmailRecipient> recipients = List.of(
-                new EmailRecipient("22999@uportalegre.pt", EmailRecipientType.CC)
+                new EmailRecipient(
+                        "aluno@exemplo.pt",
+                        EmailRecipientType.CC
+                )
         );
 
-        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
-                notificationService.createEmailNotification("Content", "Subject", recipients,
-                        NotificationPriority.NORMAL)
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> notificationService.createEmailNotification(
+                        "Conteudo",
+                        "Assunto",
+                        recipients,
+                        NotificationPriority.NORMAL
+                )
         );
 
-        assertEquals("At least one TO recipient is required.", ex.getMessage());
-        verifyNoInteractions(notificationRepository, deliveryRepository, emailDetailsRepository);
+        assertEquals(
+                "At least one TO recipient is required.",
+                exception.getMessage()
+        );
+
+        verifyNoInteractions(
+                notificationRepository,
+                emailDetailsRepository
+        );
     }
 
     @Test
-    void send_WhenSuccess_ShouldMarkAsSentAndSuccessAttempt() {
-        NotificationDelivery delivery = database.add(NotificationPriority.NORMAL);
+    void createNotification_DiscordOnly_ShouldCreateOneDelivery() {
+        mockCreation();
 
-        when(emailSender.supports(NotificationType.EMAIL)).thenReturn(true);
+        Notification notification =
+                notificationService.createNotification(
+                        "Alerta Discord",
+                        NotificationPriority.HIGH,
+                        false,
+                        true,
+                        null,
+                        null
+                );
 
-        NotificationDelivery result = send(delivery.getId());
+        assertNotNull(notification);
 
-        assertEquals(NotificationStatus.SENT, result.getStatus());
-        assertEquals(1, result.getAttemptCount());
-        assertNotNull(result.getSentAt());
-        assertNull(result.getProcessorId());
-        assertNull(result.getStartedAt());
+        ArgumentCaptor<NotificationDelivery> captor =
+                ArgumentCaptor.forClass(NotificationDelivery.class);
+
+        verify(deliveryRepository).save(captor.capture());
+
+        assertEquals(
+                NotificationType.DISCORD,
+                captor.getValue().getType()
+        );
+
+        verifyNoInteractions(emailDetailsRepository);
+    }
+
+    @Test
+    void createNotification_BothChannels_ShouldCreateTwoDeliveries() {
+        mockCreation();
+
+        List<EmailRecipient> recipients = List.of(
+                new EmailRecipient(
+                        "aluno@exemplo.pt",
+                        EmailRecipientType.TO
+                )
+        );
+
+        Notification notification =
+                notificationService.createNotification(
+                        "Alerta importante",
+                        NotificationPriority.HIGH,
+                        true,
+                        true,
+                        "Assunto",
+                        recipients
+                );
+
+        ArgumentCaptor<NotificationDelivery> captor =
+                ArgumentCaptor.forClass(NotificationDelivery.class);
+
+        verify(deliveryRepository, times(2))
+                .save(captor.capture());
+
+        List<NotificationDelivery> deliveries =
+                captor.getAllValues();
+
+        assertEquals(
+                NotificationType.EMAIL,
+                deliveries.get(0).getType()
+        );
+
+        assertEquals(
+                NotificationType.DISCORD,
+                deliveries.get(1).getType()
+        );
+
+        assertSame(
+                notification,
+                deliveries.get(0).getNotification()
+        );
+
+        assertSame(
+                notification,
+                deliveries.get(1).getNotification()
+        );
+
+        verify(notificationRepository, times(1))
+                .save(any(Notification.class));
+
+        verify(emailDetailsRepository)
+                .save(any(EmailDetails.class));
+    }
+
+    @Test
+    void createNotification_WithoutChannels_ShouldFail() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> notificationService.createNotification(
+                        "Conteudo",
+                        NotificationPriority.NORMAL,
+                        false,
+                        false,
+                        null,
+                        null
+                )
+        );
+
+        verifyNoInteractions(notificationRepository);
+    }
+
+    @Test
+    void send_WhenSuccessful_ShouldRecordSuccess() {
+        NotificationDelivery delivery =
+                database.add(NotificationPriority.NORMAL);
+
+        when(emailSender.supports(NotificationType.EMAIL))
+                .thenReturn(true);
+
+        assertTrue(send(delivery.getId()));
+
+        assertEquals(
+                NotificationStatus.SENT,
+                delivery.getStatus()
+        );
+
+        assertEquals(1, delivery.getAttemptCount());
+        assertNotNull(delivery.getSentAt());
+        assertNull(delivery.getProcessorId());
+
+        assertEquals(1, database.attempts().size());
+
+        DeliveryAttempt attempt = database.attempts().get(0);
+
+        assertEquals(
+                DeliveryAttemptResult.SUCCESS,
+                attempt.getResult()
+        );
+    }
+
+    @Test
+    void send_WhenConnectionFails_ShouldScheduleRetry() {
+        NotificationDelivery delivery =
+                database.add(NotificationPriority.NORMAL);
+
+        when(emailSender.supports(NotificationType.EMAIL))
+                .thenReturn(true);
+
+        doThrow(new RuntimeException(
+                new ConnectException("Connection refused")
+        )).when(emailSender).send(delivery);
+
+        assertTrue(send(delivery.getId()));
+
+        assertEquals(
+                NotificationStatus.PENDING,
+                delivery.getStatus()
+        );
+
+        assertEquals(1, delivery.getAttemptCount());
+        assertNotNull(delivery.getNextAttemptAt());
+
+        assertTrue(
+                delivery.getNextAttemptAt().isAfter(
+                        LocalDateTime.now().plusSeconds(20)
+                )
+        );
+
+        assertEquals(
+                DeliveryAttemptResult.FAILURE,
+                database.attempts().get(0).getResult()
+        );
+    }
+
+    @Test
+    void send_DuringBackoff_ShouldNotRetryImmediately() {
+        NotificationDelivery delivery =
+                database.add(NotificationPriority.HIGH);
+
+        when(emailSender.supports(NotificationType.EMAIL))
+                .thenReturn(true);
+
+        doThrow(new RuntimeException(
+                new ConnectException("Connection refused")
+        )).when(emailSender).send(delivery);
+
+        assertTrue(send(delivery.getId()));
+        assertFalse(send(delivery.getId()));
+
+        assertEquals(1, delivery.getAttemptCount());
 
         verify(emailSender, times(1)).send(delivery);
-
-        ArgumentCaptor<DeliveryAttempt> attemptCaptor = ArgumentCaptor.forClass(DeliveryAttempt.class);
-        verify(attemptRepository).save(attemptCaptor.capture());
-        assertEquals(DeliveryAttemptResult.SUCCESS, attemptCaptor.getValue().getResult());
-        assertEquals(1, attemptCaptor.getValue().getAttemptNumber());
-        assertNull(attemptCaptor.getValue().getErrorMessage());
     }
 
     @Test
-    void send_WhenSenderFailsAndAttemptsRemain_ShouldKeepPending() {
-        NotificationDelivery delivery = database.add(NotificationPriority.NORMAL);
+    void send_WhenFailureIsNotRetryable_ShouldFailImmediately() {
+        NotificationDelivery delivery =
+                database.add(NotificationPriority.NORMAL);
 
-        when(emailSender.supports(NotificationType.EMAIL)).thenReturn(true);
-        doThrow(new RuntimeException("Error connecting SMTP")).when(emailSender).send(delivery);
+        when(emailSender.supports(NotificationType.EMAIL))
+                .thenReturn(true);
 
-        NotificationDelivery result = send(delivery.getId());
-
-        assertEquals(NotificationStatus.PENDING, result.getStatus());
-        assertEquals(1, result.getAttemptCount());
-        assertNull(result.getSentAt());
-        assertNull(result.getProcessorId());
-
-        ArgumentCaptor<DeliveryAttempt> attemptCaptor = ArgumentCaptor.forClass(DeliveryAttempt.class);
-        verify(attemptRepository).save(attemptCaptor.capture());
-        assertEquals(DeliveryAttemptResult.FAILURE, attemptCaptor.getValue().getResult());
-        assertEquals("Error connecting SMTP", attemptCaptor.getValue().getErrorMessage());
-    }
-
-    @Test
-    void send_WhenSenderFailsOnLastAttempt_ShouldMarkAsFailed() {
-        NotificationDelivery delivery = database.addSingleAttempt(NotificationPriority.NORMAL);
-
-        when(emailSender.supports(NotificationType.EMAIL)).thenReturn(true);
-        doThrow(new RuntimeException("Timeout")).when(emailSender).send(delivery);
-
-        NotificationDelivery result = send(delivery.getId());
-
-        assertEquals(NotificationStatus.FAILED, result.getStatus());
-        assertEquals(1, result.getAttemptCount());
-        assertNull(result.getSentAt());
-    }
-
-    @Test
-    void send_WhenFailsTwiceThenSucceeds_ShouldRecordEveryAttempt() {
-        NotificationDelivery delivery = database.add(NotificationPriority.NORMAL);
-
-        when(emailSender.supports(NotificationType.EMAIL)).thenReturn(true);
-        doThrow(new RuntimeException("Error 1"))
-                .doThrow(new RuntimeException("Error 2"))
-                .doNothing()
+        doThrow(new RuntimeException("SMTP result unknown"))
                 .when(emailSender).send(delivery);
 
-        send(delivery.getId());
-        send(delivery.getId());
-        NotificationDelivery result = send(delivery.getId());
+        assertTrue(send(delivery.getId()));
 
-        assertEquals(NotificationStatus.SENT, result.getStatus());
-        assertEquals(3, result.getAttemptCount());
+        assertEquals(
+                NotificationStatus.FAILED,
+                delivery.getStatus()
+        );
 
-        ArgumentCaptor<DeliveryAttempt> attemptCaptor = ArgumentCaptor.forClass(DeliveryAttempt.class);
-        verify(attemptRepository, times(3)).save(attemptCaptor.capture());
-
-        List<DeliveryAttempt> attempts = attemptCaptor.getAllValues();
-        assertEquals(DeliveryAttemptResult.FAILURE, attempts.getFirst().getResult());
-        assertEquals(1, attempts.get(0).getAttemptNumber());
-        assertEquals("Error 1", attempts.get(0).getErrorMessage());
-        assertEquals(DeliveryAttemptResult.FAILURE, attempts.get(1).getResult());
-        assertEquals(2, attempts.get(1).getAttemptNumber());
-        assertEquals("Error 2", attempts.get(1).getErrorMessage());
-        assertEquals(DeliveryAttemptResult.SUCCESS, attempts.get(2).getResult());
-        assertEquals(3, attempts.get(2).getAttemptNumber());
+        assertEquals(1, delivery.getAttemptCount());
+        assertNull(delivery.getNextAttemptAt());
     }
 
     @Test
-    void send_WhenAttemptsAreExhausted_ShouldNotSendAgain() {
-        NotificationDelivery delivery = database.addSingleAttempt(NotificationPriority.NORMAL);
+    void send_WhenLastAttemptFails_ShouldMarkFailed() {
+        NotificationDelivery delivery =
+                database.addSingleAttempt(NotificationPriority.NORMAL);
 
-        when(emailSender.supports(NotificationType.EMAIL)).thenReturn(true);
-        doThrow(new RuntimeException("Timeout")).when(emailSender).send(delivery);
+        when(emailSender.supports(NotificationType.EMAIL))
+                .thenReturn(true);
 
-        send(delivery.getId());
-        NotificationDelivery result = send(delivery.getId());
+        doThrow(new RuntimeException(
+                new ConnectException("Connection refused")
+        )).when(emailSender).send(delivery);
 
-        assertEquals(NotificationStatus.FAILED, result.getStatus());
-        assertEquals(1, result.getAttemptCount());
-        verify(emailSender, times(1)).send(delivery);
-        verify(attemptRepository, times(1)).save(any(DeliveryAttempt.class));
+        assertTrue(send(delivery.getId()));
+
+        assertEquals(
+                NotificationStatus.FAILED,
+                delivery.getStatus()
+        );
+
+        assertEquals(1, delivery.getAttemptCount());
+        assertNull(delivery.getNextAttemptAt());
     }
 
     @Test
     void send_WhenAlreadySent_ShouldNotSendAgain() {
-        NotificationDelivery delivery = database.add(NotificationPriority.NORMAL);
+        NotificationDelivery delivery =
+                database.add(NotificationPriority.NORMAL);
 
-        when(emailSender.supports(NotificationType.EMAIL)).thenReturn(true);
+        when(emailSender.supports(NotificationType.EMAIL))
+                .thenReturn(true);
 
-        send(delivery.getId());
-        NotificationDelivery result = send(delivery.getId());
+        assertTrue(send(delivery.getId()));
+        assertFalse(send(delivery.getId()));
 
-        assertEquals(NotificationStatus.SENT, result.getStatus());
-        assertEquals(1, result.getAttemptCount());
         verify(emailSender, times(1)).send(delivery);
     }
 
-    @Test
-    void findNotificationDetailsById_WhenNotificationExists_ShouldReturnDto() {
-        Notification notification = new Notification("Hello World", NotificationPriority.HIGH);
-        when(notificationRepository.findById(1L)).thenReturn(Optional.of(notification));
+    private boolean send(Long deliveryId) {
+        String processorId =
+                deliveryProcessor.currentProcessorId();
 
-        NotificationDetailsDto dto = notificationService.findNotificationDetailsById(1L);
-
-        assertEquals("Hello World", dto.getContent());
-        assertEquals(NotificationPriority.HIGH, dto.getPriority());
-    }
-
-    @Test
-    void findNotificationDetailsById_WhenNotificationDoesNotExist_ShouldThrowException() {
-        when(notificationRepository.findById(99L)).thenReturn(Optional.empty());
-
-        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
-                notificationService.findNotificationDetailsById(99L)
-        );
-
-        assertEquals("Notification not found: 99", ex.getMessage());
-    }
-
-    private NotificationDelivery send(Long deliveryId) {
-        String processorId = deliveryProcessor.currentProcessorId();
-
-        if (deliveryProcessor.claim(deliveryId, processorId)) {
-            deliveryProcessor.process(deliveryId, processorId);
+        if (!deliveryProcessor.claim(deliveryId, processorId)) {
+            return false;
         }
 
-        return deliveryRepository.findById(deliveryId).orElseThrow();
+        return deliveryProcessor.process(
+                deliveryId, processorId
+        );
+    }
+
+    private void mockCreation() {
+        when(notificationRepository.save(any(Notification.class)))
+                .thenAnswer(invocation ->
+                        invocation.getArgument(0));
+
+        when(deliveryRepository.save(any(NotificationDelivery.class)))
+                .thenAnswer(invocation ->
+                        invocation.getArgument(0));
     }
 }

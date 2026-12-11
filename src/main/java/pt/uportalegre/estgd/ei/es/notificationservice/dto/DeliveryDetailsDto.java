@@ -15,6 +15,10 @@ public class DeliveryDetailsDto {
     private final LocalDateTime sentAt;
     private final String lastErrorMessage;
     private final List<DeliveryAttemptDto> attempts;
+    private final String bounceReason;
+    private final String failedRecipient;
+    private final Boolean permanentBounce;
+    private final LocalDateTime bouncedAt;
 
     public DeliveryDetailsDto(
             Long id,
@@ -25,6 +29,25 @@ public class DeliveryDetailsDto {
             LocalDateTime sentAt,
             String lastErrorMessage,
             List<DeliveryAttemptDto> attempts) {
+
+        this(id, type, status, attemptCount, maxAttempts, sentAt, lastErrorMessage, attempts,
+                null, null, null, null);
+    }
+
+    public DeliveryDetailsDto(
+            Long id,
+            NotificationType type,
+            NotificationStatus status,
+            int attemptCount,
+            int maxAttempts,
+            LocalDateTime sentAt,
+            String lastErrorMessage,
+            List<DeliveryAttemptDto> attempts,
+            String bounceReason,
+            String failedRecipient,
+            Boolean permanentBounce,
+            LocalDateTime bouncedAt) {
+
         this.id = id;
         this.type = type;
         this.status = status;
@@ -33,7 +56,13 @@ public class DeliveryDetailsDto {
         this.sentAt = sentAt;
         this.lastErrorMessage = lastErrorMessage;
         this.attempts = List.copyOf(attempts);
+
+        this.bounceReason = bounceReason;
+        this.failedRecipient = failedRecipient;
+        this.permanentBounce = permanentBounce;
+        this.bouncedAt = bouncedAt;
     }
+
 
     public Long getId() {
         return id;
@@ -65,5 +94,22 @@ public class DeliveryDetailsDto {
 
     public List<DeliveryAttemptDto> getAttempts() {
         return attempts;
+    }
+
+
+    public String getBounceReason() {
+        return bounceReason;
+    }
+
+    public String getFailedRecipient() {
+        return failedRecipient;
+    }
+
+    public Boolean getPermanentBounce() {
+        return permanentBounce;
+    }
+
+    public LocalDateTime getBouncedAt() {
+        return bouncedAt;
     }
 }

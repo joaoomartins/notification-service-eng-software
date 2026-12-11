@@ -36,6 +36,10 @@ public class NotificationDelivery {
     @Column(unique = true)
     private String externalMessageId;
 
+    // Optional title for the Discord embed, persisted for asynchronous delivery.
+    @Column(length = 256)
+    private String discordTitle;
+
     private LocalDateTime sentAt;
     private String processorId;
     private LocalDateTime startedAt;
@@ -74,6 +78,14 @@ public class NotificationDelivery {
         this.status = NotificationStatus.PENDING;
         this.maxAttempts = maxAttempts;
         this.attemptCount = 0;
+    }
+
+    public String getDiscordTitle() {
+        return discordTitle;
+    }
+
+    public void setDiscordTitle(String discordTitle) {
+        this.discordTitle = discordTitle;
     }
 
     public Long getId() {
