@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.*;
 import pt.uportalegre.estgd.ei.es.notificationservice.dto.DeliveryDetailsDto;
 import pt.uportalegre.estgd.ei.es.notificationservice.dto.NotificationDetailsDto;
 import pt.uportalegre.estgd.ei.es.notificationservice.model.enums.NotificationPriority;
+import pt.uportalegre.estgd.ei.es.notificationservice.service.CurrentApplication;
 import pt.uportalegre.estgd.ei.es.notificationservice.service.NotificationService;
 
 import java.util.List;
@@ -19,10 +20,15 @@ public class ApiNotificationController {
 
     private final NotificationService notificationService;
 
+    // The calling application, taken from its access token (Phase 5).
+    private final CurrentApplication currentApplication;
+
     public ApiNotificationController(
-            NotificationService notificationService) {
+            NotificationService notificationService,
+            CurrentApplication currentApplication) {
 
         this.notificationService = notificationService;
+        this.currentApplication = currentApplication;
     }
 
     public record CreateNotificationRequest(
@@ -57,13 +63,10 @@ public class ApiNotificationController {
 
     @PostMapping
     public ResponseEntity<CreateNotificationResponse> createNotification(
-            @RequestHeader("X-Application-Id")
-            String applicationId,
-
             @RequestBody
             CreateNotificationRequest request) {
 
-        validateApplicationId(applicationId);
+        String applicationId = currentApplication.name();
 
         if (request == null) {
             throw new IllegalArgumentException(
@@ -114,10 +117,9 @@ public class ApiNotificationController {
 
     @GetMapping("/{id}")
     public NotificationResponse getNotification(
-            @PathVariable Long id,
-            @RequestHeader("X-Application-Id") String applicationId) {
+            @PathVariable Long id) {
 
-        validateNotificationOrigin(id, applicationId);
+        validateNotificationOrigin(id);
 
         NotificationDetailsDto notification =
                 notificationService.findNotificationDetailsById(id);
@@ -139,23 +141,11 @@ public class ApiNotificationController {
 
     @GetMapping("/{id}/deliveries")
     public List<DeliveryDetailsDto> getDeliveries(
-            @PathVariable Long id,
-            @RequestHeader("X-Application-Id") String applicationId) {
+            @PathVariable Long id) {
 
-        validateNotificationOrigin(id, applicationId);
+        validateNotificationOrigin(id);
 
         return notificationService.findDeliveryDetailsByNotificationId(id);
-    }
-
-    private void validateApplicationId(String applicationId) {
-
-        if (applicationId == null
-                || !applicationId.matches("[a-zA-Z0-9_-]{1,80}")) {
-
-            throw new IllegalArgumentException(
-                    "Invalid X-Application-Id."
-            );
-        }
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
@@ -180,22 +170,17 @@ public class ApiNotificationController {
 
     @GetMapping
     public List<NotificationService.ExternalNotificationSummary>
-    getNotifications(
-            @RequestHeader("X-Application-Id")
-            String applicationId) {
-
-        validateApplicationId(applicationId);
+    getNotifications() {
 
         return notificationService.findExternalNotifications(
-                applicationId
+                currentApplication.name()
         );
     }
 
-    private void validateNotificationOrigin(
-            Long notificationId,
-            String applicationId) {
+    // An application only sees its own notifications; others are reported as not found.
+    private void validateNotificationOrigin(Long notificationId) {
 
-        validateApplicationId(applicationId);
+        String applicationId = currentApplication.name();
 
         String origin =
                 notificationService.findSourceApplication(notificationId);

@@ -10,5 +10,18 @@ services:
     volumes:
       - notification-mysql-data:/var/lib/mysql
 
+  # Identity system (Phase 5): issues tokens to the applications. Admin console: http://localhost:8180 (admin/admin)
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: notification-keycloak
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    ports:
+      - "8180:8080"
+    volumes:
+      - ./identity/notifications-realm.json:/opt/keycloak/data/import/notifications-realm.json:ro
+
 volumes:
   notification-mysql-data:
