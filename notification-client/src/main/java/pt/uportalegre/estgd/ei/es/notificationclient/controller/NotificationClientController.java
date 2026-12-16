@@ -1,6 +1,11 @@
 package pt.uportalegre.estgd.ei.es.notificationclient.controller;
 
 import org.springframework.stereotype.Controller;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.ModelAndView;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 
@@ -15,20 +20,24 @@ import java.util.Map;
 public class NotificationClientController {
 
     private final NotificationApiClient notificationApiClient;
+    private final boolean canCreate;
 
     public NotificationClientController(
-            NotificationApiClient notificationApiClient) {
+            NotificationApiClient notificationApiClient,
+            @Value("${notification.client.can-create}") boolean canCreate) {
 
         this.notificationApiClient = notificationApiClient;
+        this.canCreate = canCreate;
     }
 
     @GetMapping("/")
     public String home() {
-        return "redirect:/notifications";
+        return canCreate ? "redirect:/notifications/new" : "redirect:/notifications";
     }
 
     @GetMapping("/notifications/new")
     public String showForm(Model model) {
+        if (!canCreate) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
 
         model.addAttribute(
                 "priorities",
@@ -66,7 +75,7 @@ public class NotificationClientController {
             @RequestParam(defaultValue = "")
             String bcc,
 
-            Model model) {
+            Model model, RedirectAttributes redirectAttributes) {
 
         try {
             Map<String, Object> result =
@@ -90,9 +99,12 @@ public class NotificationClientController {
                 );
             }
 
-            return "redirect:/notifications/" + id.longValue();
+            redirectAttributes.addFlashAttribute("success",
+                    "Notification created successfully. ID: " + id.longValue());
+            return "redirect:/notifications/new";
 
         } catch (HttpClientErrorException exception) {
+            if (isSecurityError(exception)) throw exception;
 
             model.addAttribute(
                     "error",
@@ -131,6 +143,7 @@ public class NotificationClientController {
             model.addAttribute("notification", notification);
 
         } catch (RestClientException exception) {
+            if (exception instanceof HttpClientErrorException httpError && isSecurityError(httpError)) throw httpError;
 
             model.addAttribute(
                     "error",
@@ -153,6 +166,7 @@ public class NotificationClientController {
             );
 
         } catch (RestClientException exception) {
+            if (exception instanceof HttpClientErrorException httpError && isSecurityError(httpError)) throw httpError;
             model.addAttribute(
                     "error",
                     "Unable to view notifications: "
@@ -163,4 +177,25 @@ public class NotificationClientController {
         return "notifications";
     }
 
+    private boolean isSecurityError(HttpClientErrorException exception) {
+        return exception.getStatusCode().value() == 401
+                || exception.getStatusCode().value() == 403;
+    }
+
+    @ExceptionHandler(HttpClientErrorException.class)
+    public ModelAndView apiSecurityError(HttpClientErrorException exception) {
+        return securityError(exception.getStatusCode().value());
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ModelAndView localSecurityError(ResponseStatusException exception) {
+        return securityError(exception.getStatusCode().value());
+    }
+
+    private ModelAndView securityError(int status) {
+        ModelAndView view = new ModelAndView("access-denied");
+        view.setStatus(HttpStatus.valueOf(status));
+        view.addObject("status", status);
+        return view;
+    }
 }

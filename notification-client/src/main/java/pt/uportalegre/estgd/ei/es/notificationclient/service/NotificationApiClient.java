@@ -25,6 +25,8 @@ public class NotificationApiClient {
             @Value("${notification.client.id}")
             String applicationId,
 
+            @Value("${notification.client.password}") String password,
+
             @Value("${notification.service.timeout-seconds:10}")
             int timeoutSeconds) {
 
@@ -49,7 +51,7 @@ public class NotificationApiClient {
         this.restClient = RestClient.builder()
                 .baseUrl(serviceUrl)
                 .requestFactory(requestFactory)
-                .defaultHeader("X-Application-Id", applicationId)
+                .defaultHeaders(headers -> headers.setBasicAuth(applicationId, password))
                 .build();
     }
 

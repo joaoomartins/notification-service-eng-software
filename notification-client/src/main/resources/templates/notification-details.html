@@ -35,8 +35,8 @@
     <h1>Notification Details</h1>
 
     <div class="actions">
-        <a th:href="@{/notifications}">My Notifications</a>
-        <a th:href="@{/notifications/new}" class="primary">New Notification</a>
+        <a th:href="@{/notifications}">Notifications</a>
+
         <a th:if="${notification != null}"
            th:href="@{/notifications/{id}(id=${notification['notificationId']})}">Refresh Status</a>
     </div>

@@ -107,6 +107,8 @@
              th:text="${error}">
         </div>
 
+        <p th:if="${success != null}" th:text="${success}" style="color: green;"></p>
+
         <form th:action="@{/notifications}"
               method="post"
               id="notificationForm">

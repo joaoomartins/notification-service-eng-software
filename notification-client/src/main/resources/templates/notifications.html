@@ -65,10 +65,8 @@
 <div class="container">
 
     <div class="header">
-        <h1>My Notifications</h1>
-        <a th:href="@{/notifications/new}">
-            Create notification
-        </a>
+        <h1>Notifications from Client 1</h1>
+
     </div>
 
     <div class="card">
@@ -81,7 +79,7 @@
 
             <p class="empty"
                th:if="${#lists.isEmpty(notifications)}">
-                This app has not yet set up any notifications.
+                Client 1 has not yet created any notifications.
             </p>
 
             <table th:unless="${#lists.isEmpty(notifications)}">
